@@ -60,6 +60,21 @@
     });
   }
 
+  function normalizeDueDateIso(rawDue) {
+    if (!rawDue) return null;
+    var s = String(rawDue).trim();
+    if (!s) return null;
+    // Nếu chỉ có ngày YYYY-MM-DD, chuyển thành ISO timestamptz hợp lệ cho cột timestamp with time zone
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return s + "T00:00:00.000Z";
+    }
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return d.toISOString();
+    }
+    return null;
+  }
+
   function parseDetails(raw) {
     if (!raw) return null;
     var cur = raw;
@@ -165,9 +180,55 @@
           return;
         }
         if (col === "tasks") {
-          // Ghi trực tiếp công việc qua activity_logs (action_type = 'tasks/<id>') để tránh lỗi 400 từ schema/RLS của bảng tasks
+          var sidTask = await resolveStoreIdForLog();
+          var uidTask = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
           var rawId = data.id || docId;
-          await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId }));
+          var taskIdVal = isUuid(rawId) ? rawId : randomUuid();
+          var dueIso = normalizeDueDateIso(data.due);
+          var metaDesc = JSON.stringify({
+            kind: data.kind || "phat-sinh",
+            storeCode: data.store || "all",
+            due: data.due || "",
+            dueTime: data.dueTime || "",
+            priority: data.priority || "tb",
+            daily: !!data.daily,
+            weekday: data.weekday || 0,
+            monthday: data.monthday || 0,
+            link: data.link || "",
+            note: data.note || "",
+            uiId: rawId
+          });
+
+          // Chỉ gửi đúng các cột tồn tại trên bảng tasks của anh: id (uuid), title (text), description (text), store_id (uuid), assigned_by (uuid), due_date (timestamptz)
+          var tRow = {
+            id: taskIdVal,
+            title: String(data.title || "").trim() || "Công việc mới",
+            description: metaDesc,
+            assigned_by: uidTask,
+            due_date: dueIso
+          };
+          if (sidTask && isUuid(sidTask)) {
+            tRow.store_id = sidTask;
+          }
+
+          var rt = await sb.from("tasks").upsert(tRow, { onConflict: "id" });
+          if (rt.error) {
+            var minimalRow = {
+              id: taskIdVal,
+              title: tRow.title,
+              description: metaDesc,
+              due_date: dueIso
+            };
+            var rt2 = await sb.from("tasks").upsert(minimalRow, { onConflict: "id" });
+            if (rt2.error) {
+              await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
+              return;
+            }
+          }
+
+          try {
+            await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
+          } catch (e) {}
           return;
         }
         if (col === "completions") {
@@ -217,7 +278,14 @@
         var sb = getClient();
         if (!sb) throw new Error("Chưa kết nối Supabase");
         if (col === "tasks") {
-          await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
+          try {
+            if (isUuid(docId)) {
+              await sb.from("tasks").delete().eq("id", docId);
+            }
+          } catch (e) {}
+          try {
+            await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
+          } catch (e2) {}
         }
       },
       onSnapshot: function (cb) {
@@ -261,7 +329,7 @@
           title: row.title || "",
           note: meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : ""),
           store: meta.storeCode || row.store || "all",
-          due: row.due_date || meta.due || "",
+          due: meta.due || row.due_date || "",
           dueTime: meta.dueTime || "",
           priority: meta.priority || "tb",
           daily: meta.daily !== undefined ? !!meta.daily : !!row.daily,
@@ -290,6 +358,13 @@
           try {
             if (col === "tasks") {
               var mergedById = {};
+              var r = await sb.from("tasks").select("*");
+              if (!r.error && Array.isArray(r.data)) {
+                r.data.forEach(function (row) {
+                  var docObj = mapTaskRowToDoc(row);
+                  mergedById[docObj.id] = docObj;
+                });
+              }
               var rLog = await sb
                 .from("activity_logs")
                 .select("action_type, details, created_at")
