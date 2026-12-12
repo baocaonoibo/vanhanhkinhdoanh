@@ -245,24 +245,6 @@
 
     if (col === "completions") {
       var mergedComp = {};
-      var rc = await sb.from("task_results").select("*");
-      if (!rc.error && Array.isArray(rc.data)) {
-        rc.data.forEach(function (row) {
-          var meta = {};
-          try { meta = JSON.parse(row.result_note || "{}"); } catch (e) {}
-          var cid = String(row.id);
-          var payload = Object.assign({}, meta, {
-            taskId: meta.uiTaskId || meta.taskId || row.task_id || "",
-            store: meta.storeCode || meta.store || "",
-            key: meta.key || "x",
-            at: meta.at || row.completed_at || 1
-          });
-          mergedComp[cid] = {
-            id: cid,
-            data: function () { return payload; }
-          };
-        });
-      }
       var rCompLog = await sb
         .from("activity_logs")
         .select("id, action_type, details, created_at")
@@ -272,7 +254,7 @@
         rCompLog.data.forEach(function (lrow) {
           var p = parseDetails(lrow.details);
           if (!p) return;
-          var cidLog = p.id || String(lrow.id || lrow.action_type || "");
+          var cidLog = p.id || String(lrow.action_type || "").slice("completions/".length) || String(lrow.id);
           if (p._deleted) {
             delete mergedComp[cidLog];
             return;
@@ -289,11 +271,7 @@
           };
         });
       }
-      var cdocs = Object.keys(mergedComp).map(function (k) { return mergedComp[k]; });
-      if (!cdocs.length && rc.error) {
-        return { docs: [], error: rc.error };
-      }
-      return { docs: cdocs, error: null };
+      return { docs: Object.keys(mergedComp).map(function (k) { return mergedComp[k]; }), error: null };
     }
 
     if (col === "report") {
@@ -483,41 +461,15 @@
           return;
         }
         if (col === "completions") {
-          var sidComp = await resolveStoreIdForLog();
-          var uidComp = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
           var rawTaskId = data.taskId || data.id || "";
-          var dbTaskId = isUuid(rawTaskId) ? rawTaskId : null;
           var metaPayload = Object.assign({}, data || {}, {
+            id: docId,
             uiTaskId: rawTaskId,
             key: data.key || "x",
             storeCode: data.store || data.storeCode || "",
             at: data.at || new Date().toISOString()
           });
-
-          // Nếu không có task_id UUID hợp lệ trên tasks, ghi thẳng vào activity_logs để tránh lỗi 400 của task_results
-          if (!dbTaskId) {
-            await writeTaskLogFallback(sb, fullPath, metaPayload);
-            await notifyCollection("completions");
-            return;
-          }
-
-          var cRow = {
-            task_id: dbTaskId,
-            completed_by: uidComp,
-            result_note: JSON.stringify(metaPayload)
-          };
-          if (sidComp && isUuid(sidComp)) cRow.store_id = sidComp;
-          var rc = await sb.from("task_results").insert(cRow);
-          if (rc.error) {
-            var minimalCompRow = {
-              task_id: dbTaskId,
-              result_note: JSON.stringify(metaPayload)
-            };
-            var rc2 = await sb.from("task_results").insert(minimalCompRow);
-            if (rc2.error) {
-              await writeTaskLogFallback(sb, fullPath, metaPayload);
-            }
-          }
+          await writeTaskLogFallback(sb, fullPath, metaPayload);
           await notifyCollection("completions");
           return;
         }
