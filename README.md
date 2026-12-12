@@ -91,3 +91,6 @@ Có: tên đăng nhập, mật khẩu, nút hiện/ẩn mật khẩu, ô "Ghi nh
 2. Phải tải lên cả thư mục `css`, `js` và `index.html` ở gốc repo, không để trong một thư mục con.
 3. Nếu có lỗi JavaScript, trang sẽ hiện dòng báo lỗi màu đỏ ngay trong khung nội dung, kèm tên file và số dòng.
 4. Sau khi cập nhật file, đợi 1 đến 2 phút rồi tải lại bằng Ctrl+F5 để bỏ bản lưu tạm của trình duyệt.
+## Chế độ xem ASM trên GitHub Pages
+
+Khi chạy trên GitHub Pages (không có môi trường Claude và chưa kết nối backend), trang tự mở giao diện ASM để xem trước các mục điều hành. Đây chỉ là chế độ xem giao diện: đăng nhập, phân quyền thật, cập nhật Excel, dữ liệu nhân viên và dữ liệu công việc vẫn cần kết nối backend dùng chung. Nút cập nhật số liệu được ẩn khi chưa có backend để tránh thao tác không lưu được.

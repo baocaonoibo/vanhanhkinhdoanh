@@ -879,6 +879,9 @@ route();
     canEdit=(u?await u.canEdit():false)||false;
     try{myUid=(u?await u.id():"")||"";}catch(e0){}
     realAdmin=canEdit;
+    /* GitHub Pages preview: when there is no Claude identity/backend, open in ASM view.
+       This only enables the ASM interface; it does not create authentication or storage. */
+    if(!u){canEdit=true;realAdmin=true;viewAs="";}
     var r=document.getElementById("role");
     updRole();
     if(realAdmin){
@@ -892,7 +895,11 @@ route();
     }
     $("updBtn").hidden=!canEdit;
     db=await claude.use("db");
-    if(!db){tasksState="off";permReady=true;route();return;}
+    if(!db){
+      /* Static preview only: keep ASM navigation visible but do not offer a non-working upload action. */
+      $("updBtn").hidden=true;
+      tasksState="off";permReady=true;route();return;
+    }
     try{db.doc("report/current").onSnapshot(function(s){
       if(s&&s.exists){var d=s.data();if(d&&d.stores&&d.stores.length){applyData(d);if(tab==="tong-quan"||tab==="cua-hang")route();}}
     });}catch(e){}
