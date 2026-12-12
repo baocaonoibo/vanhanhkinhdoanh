@@ -62,14 +62,27 @@
 
   function parseDetails(raw) {
     if (!raw) return null;
-    if (typeof raw === "object") return raw;
-    if (typeof raw === "string") {
-      try {
-        var parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") return parsed;
-      } catch (e) {}
+    var cur = raw;
+    for (var i = 0; i < 2; i++) {
+      if (typeof cur === "string") {
+        try {
+          cur = JSON.parse(cur);
+        } catch (e) {
+          return null;
+        }
+      }
     }
-    return null;
+    return (cur && typeof cur === "object") ? cur : null;
+  }
+
+  function parseTaskMeta(rawDesc) {
+    if (!rawDesc) return {};
+    if (typeof rawDesc === "object") return rawDesc;
+    try {
+      var parsed = JSON.parse(rawDesc);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch (e) {}
+    return { note: String(rawDesc) };
   }
 
   function createUserNs() {
@@ -157,14 +170,25 @@
           if (sidTask) tRow.store_id = sidTask;
           var rt = await sb.from("tasks").upsert(tRow, { onConflict: "id" });
           if (rt.error) {
+            // Dự phòng khi bảng tasks có id kiểu text hoặc thiếu cột phụ
+            var altId = String(rawId || taskIdVal);
             var fallbackTask = {
-              id: taskIdVal,
+              id: altId,
               title: data.title || "",
               description: metaDesc,
               status: data.status || "moi"
             };
+            if (sidTask) fallbackTask.store_id = sidTask;
             var rt2 = await sb.from("tasks").upsert(fallbackTask, { onConflict: "id" });
-            if (rt2.error) throw rt2.error;
+            if (rt2.error) {
+              var minimalTask = {
+                id: altId,
+                title: data.title || "",
+                description: metaDesc
+              };
+              var rt3 = await sb.from("tasks").upsert(minimalTask, { onConflict: "id" });
+              if (rt3.error) throw rt3.error;
+            }
           }
           return;
         }
@@ -245,13 +269,32 @@
     };
   }
 
-  function parseTaskMeta(rawDesc) {
-    if (!rawDesc) return { note: "" };
-    try {
-      var parsed = JSON.parse(rawDesc);
-      if (parsed && typeof parsed === "object") return parsed;
-    } catch (e) {}
-    return { note: String(rawDesc) };
+  function mapTaskRowToDoc(row) {
+    var meta = parseTaskMeta(row.description);
+    var docId = meta.uiId || row.id;
+    // Đảm bảo công việc luôn có loại hợp lệ (dinh-ky hoặc phat-sinh) để tab Công việc hiển thị
+    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
+    return {
+      id: docId,
+      data: function () {
+        return {
+          id: docId,
+          kind: kindVal,
+          title: row.title || "",
+          note: meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : ""),
+          store: meta.storeCode || row.store || "all",
+          due: row.due_date || meta.due || "",
+          dueTime: meta.dueTime || "",
+          priority: meta.priority || "tb",
+          daily: meta.daily !== undefined ? !!meta.daily : !!row.daily,
+          weekday: meta.weekday !== undefined ? Number(meta.weekday) : Number(row.weekday || 0),
+          monthday: meta.monthday !== undefined ? Number(meta.monthday) : Number(row.monthday || 0),
+          link: meta.link || "",
+          status: row.status || "moi",
+          createdAt: row.created_at || meta.createdAt || 0
+        };
+      }
+    };
   }
 
   function createColRef(col) {
@@ -270,33 +313,29 @@
             if (col === "tasks") {
               var r = await sb.from("tasks").select("*");
               if (r.error) {
+                // Nếu bảng tasks gặp lỗi schema/RLS, thử dự phòng đọc từ activity_logs (action_type = 'tasks/...')
+                var rFallback = await sb
+                  .from("activity_logs")
+                  .select("action_type, details, created_at")
+                  .like("action_type", "tasks/%")
+                  .order("created_at", { ascending: true });
+                if (!rFallback.error && rFallback.data && rFallback.data.length) {
+                  var byId = {};
+                  rFallback.data.forEach(function (lrow) {
+                    var p = parseDetails(lrow.details);
+                    if (p && p.title) {
+                      var tid = p.id || String(lrow.action_type || "").slice("tasks/".length);
+                      byId[tid] = mapTaskRowToDoc(Object.assign({ id: tid, description: JSON.stringify(p), created_at: lrow.created_at }, p));
+                    }
+                  });
+                  cb({ docs: Object.keys(byId).map(function (k) { return byId[k]; }) });
+                  return;
+                }
                 if (errCb) errCb(r.error);
                 else cb({ docs: [] });
                 return;
               }
-              var docs = (r.data || []).map(function (row) {
-                var meta = parseTaskMeta(row.description);
-                return {
-                  id: row.id,
-                  data: function () {
-                    return {
-                      id: row.id,
-                      kind: meta.kind || "phat-sinh",
-                      title: row.title || "",
-                      note: meta.note !== undefined ? meta.note : (row.description || ""),
-                      store: meta.storeCode || "all",
-                      due: row.due_date || "",
-                      dueTime: meta.dueTime || "",
-                      priority: meta.priority || "tb",
-                      daily: !!meta.daily,
-                      weekday: meta.weekday || 0,
-                      monthday: meta.monthday || 0,
-                      link: meta.link || "",
-                      status: row.status || "moi"
-                    };
-                  }
-                };
-              });
+              var docs = (r.data || []).map(mapTaskRowToDoc);
               cb({ docs: docs });
               return;
             }
@@ -325,7 +364,6 @@
               return;
             }
             if (col === "report") {
-              // Đọc toàn bộ bản ghi báo cáo (report/current, report/staff-list, report/staff-YYYY-MM) từ activity_logs
               var rl = await sb
                 .from("activity_logs")
                 .select("action_type, details, created_at")
