@@ -575,10 +575,48 @@
             daily: !!data.daily,
             weekday: data.weekday || 0,
             monthday: data.monthday || 0,
-            link: (data.link || (function () {
-              var linkEl = typeof document !== "undefined" ? document.querySelector("input[name='task_link'], #task-link-input, input[name*='link' i], input[id*='link' i], input[placeholder*='link' i]") : null;
-              return linkEl ? String(linkEl.value || "").trim() : "";
-            })()) || "",
+            link: (function () {
+              if (data.link && String(data.link).trim()) return String(data.link).trim();
+              if (data.url && String(data.url).trim()) return String(data.url).trim();
+              if (typeof document === "undefined" || !document.body) {
+                return window.__vhkdLastTaskLink ? String(window.__vhkdLastTaskLink).trim() : "";
+              }
+              var allFields = document.querySelectorAll("input, textarea, select");
+              for (var i = 0; i < allFields.length; i++) {
+                var el = allFields[i];
+                var idAttr = String(el.id || "").toLowerCase();
+                var nmAttr = String(el.name || "").toLowerCase();
+                var phAttr = String(el.placeholder || "").toLowerCase();
+                var lblText = "";
+                if (el.labels && el.labels.length) {
+                  for (var l = 0; l < el.labels.length; l++) {
+                    lblText += " " + String(el.labels[l].textContent || "").toLowerCase();
+                  }
+                }
+                var parentWrap = el.closest("label, .form-group, .field, .input-group, .row, .mb-3, .mb-2, .card, div");
+                var wrapText = parentWrap ? String(parentWrap.textContent || "").toLowerCase() : "";
+                var isLinkField =
+                  el.type === "url" ||
+                  idAttr.indexOf("link") !== -1 ||
+                  nmAttr.indexOf("link") !== -1 ||
+                  phAttr.indexOf("link") !== -1 ||
+                  lblText.indexOf("link") !== -1 ||
+                  (wrapText.indexOf("lưu link") !== -1 && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"));
+                if (!isLinkField) continue;
+                if (el.type === "checkbox" || el.type === "radio") {
+                  if (el.checked && el.value && el.value !== "on") return String(el.value).trim();
+                  continue;
+                }
+                var val = String(el.value || "").trim();
+                if (val) return val;
+              }
+              var activeLinkSaveBtn = document.querySelector("[data-save-link], [data-task-link-value]");
+              if (activeLinkSaveBtn) {
+                var attrVal = activeLinkSaveBtn.getAttribute("data-task-link-value") || activeLinkSaveBtn.getAttribute("data-save-link") || "";
+                if (String(attrVal).trim()) return String(attrVal).trim();
+              }
+              return window.__vhkdLastTaskLink ? String(window.__vhkdLastTaskLink).trim() : "";
+            })(),
             note: data.note || "",
             uiId: rawId
           });
@@ -610,9 +648,18 @@
             }
           }
 
+          var resolvedLink = (function () {
+            try {
+              var parsedMeta = JSON.parse(metaDesc);
+              return parsedMeta.link || "";
+            } catch (eMeta) {
+              return data.link || data.url || "";
+            }
+          })();
           try {
-            await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
+            await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal, link: resolvedLink }));
           } catch (e) {}
+          try { window.__vhkdLastTaskLink = ""; } catch (eClear) {}
           await notifyCollection("tasks");
           return;
         }
@@ -742,4 +789,32 @@
       return null;
     }
   };
+  if (typeof document !== "undefined") {
+    document.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t || !t.tagName) return;
+      var tag = t.tagName.toUpperCase();
+      if (tag !== "INPUT" && tag !== "TEXTAREA") return;
+      var info = (String(t.id || "") + " " + String(t.name || "") + " " + String(t.placeholder || "")).toLowerCase();
+      var wrap = t.closest("label, .form-group, .field, div");
+      var wtxt = wrap ? String(wrap.textContent || "").toLowerCase() : "";
+      if (t.type === "url" || info.indexOf("link") !== -1 || wtxt.indexOf("link") !== -1) {
+        window.__vhkdLastTaskLink = String(t.value || "").trim();
+      }
+    }, true);
+
+    document.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("button, [role='button'], input[type='button'], input[type='submit'], label") : null;
+      if (!btn) return;
+      var btxt = String(btn.textContent || btn.value || "").toLowerCase();
+      if (btxt.indexOf("lưu link") !== -1 || btxt.indexOf("thêm link") !== -1) {
+        var box = btn.closest("form, [role='dialog'], .modal, .drawer, .panel, .card, div") || document.body;
+        var inp = box.querySelector("input[type='url'], input[name*='link' i], input[id*='link' i], input[placeholder*='link' i], textarea");
+        if (inp && String(inp.value || "").trim()) {
+          window.__vhkdLastTaskLink = String(inp.value || "").trim();
+        }
+      }
+    }, true);
+  }
+
 })();
