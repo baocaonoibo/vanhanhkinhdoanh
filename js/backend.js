@@ -71,16 +71,6 @@
     };
   }
 
-  // Ánh xạ đường dẫn logic ("report/current", "perms/default", "tasks", "completions", ...) sang bảng Supabase
-  // Lưu ý: nếu bảng tương ứng chưa tạo trên Supabase, các hàm đọc sẽ trả rỗng an toàn mà không làm sập trang.
-  function tableForCollection(col) {
-    if (col === "tasks") return "tasks";
-    if (col === "completions") return "task_results";
-    if (col === "perms") return "profiles";
-    if (col === "report") return "activity_logs";
-    return col;
-  }
-
   function createDocRef(col, docId) {
     var fullPath = col + "/" + docId;
     return {
@@ -119,11 +109,13 @@
           if (rc.error) throw rc.error;
           return;
         }
+        // Cột details trên activity_logs là kiểu jsonb nên truyền trực tiếp object/value
+        var detailsVal = (data && typeof data === "object") ? data : { value: data };
         var logRow = {
           store_id: (getAuth().profile && getAuth().profile.store_id) || null,
           user_id: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
           action_type: fullPath,
-          details: JSON.stringify(data || {})
+          details: detailsVal
         };
         var rl = await sb.from("activity_logs").insert(logRow);
         if (rl.error) throw rl.error;
@@ -152,8 +144,12 @@
                 .order("created_at", { ascending: false })
                 .limit(1);
               if (!res.error && res.data && res.data.length) {
+                var raw = res.data[0].details;
                 var parsed = null;
-                try { parsed = JSON.parse(res.data[0].details); } catch (e) {}
+                if (raw && typeof raw === "object") parsed = raw;
+                else if (typeof raw === "string") {
+                  try { parsed = JSON.parse(raw); } catch (e) {}
+                }
                 if (parsed) {
                   cb({ exists: true, data: function () { return parsed; } });
                   return;
