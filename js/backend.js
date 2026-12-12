@@ -7,7 +7,6 @@
 
   var cachedFallbackStoreId = "";
   var collectionListeners = {};
-  var collectionPollTimer = null;
 
   function getClient() {
     return window.supabaseClient || null;
@@ -318,12 +317,6 @@
     return { docs: [], error: null };
   }
 
-  function hasAnyListeners() {
-    return Object.keys(collectionListeners).some(function (col) {
-      return collectionListeners[col] && collectionListeners[col].length > 0;
-    });
-  }
-
   async function notifyCollection(col) {
     var list = collectionListeners[col];
     if (!list || !list.length) return;
@@ -344,24 +337,6 @@
         if (entry.errCb) entry.errCb(e);
       });
     }
-  }
-
-  async function notifyAllCollections() {
-    var cols = Object.keys(collectionListeners);
-    for (var i = 0; i < cols.length; i++) {
-      if (collectionListeners[cols[i]] && collectionListeners[cols[i]].length) {
-        await notifyCollection(cols[i]);
-      }
-    }
-  }
-
-  function ensureGlobalPolling() {
-    if (collectionPollTimer) return;
-    collectionPollTimer = setInterval(function () {
-      if (!hasAnyListeners()) return;
-      if (document.visibilityState === "hidden") return;
-      notifyAllCollections();
-    }, 2500);
   }
 
   function createUserNs() {
@@ -540,8 +515,7 @@
       onSnapshot: function (cb) {
         var sb = getClient();
         if (!sb) return function () {};
-        var cancelled = false;
-        async function runLoad() {
+        (async function () {
           try {
             if (col === "report") {
               var res = await sb
@@ -550,7 +524,7 @@
                 .eq("action_type", fullPath)
                 .order("created_at", { ascending: false })
                 .limit(1);
-              if (!cancelled && !res.error && res.data && res.data.length) {
+              if (!res.error && res.data && res.data.length) {
                 var parsed = parseDetails(res.data[0].details);
                 if (parsed) {
                   cb({ exists: true, data: function () { return parsed; } });
@@ -559,16 +533,9 @@
               }
             }
           } catch (e) {}
-          if (!cancelled) {
-            cb({ exists: false, data: function () { return null; } });
-          }
-        }
-        runLoad();
-        var timer = setInterval(runLoad, 3000);
-        return function () {
-          cancelled = true;
-          clearInterval(timer);
-        };
+          cb({ exists: false, data: function () { return null; } });
+        })();
+        return function () {};
       }
     };
   }
@@ -587,7 +554,6 @@
         if (!collectionListeners[col]) collectionListeners[col] = [];
         var entry = { cb: cb, errCb: errCb };
         collectionListeners[col].push(entry);
-        ensureGlobalPolling();
         notifyCollection(col);
 
         return function () {
@@ -595,10 +561,6 @@
           if (!arr) return;
           var idx = arr.indexOf(entry);
           if (idx !== -1) arr.splice(idx, 1);
-          if (!hasAnyListeners() && collectionPollTimer) {
-            clearInterval(collectionPollTimer);
-            collectionPollTimer = null;
-          }
         };
       }
     };
