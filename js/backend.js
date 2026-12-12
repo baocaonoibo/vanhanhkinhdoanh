@@ -45,6 +45,21 @@
     return null;
   }
 
+  function isUuid(v) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || "").trim());
+  }
+
+  function randomUuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0;
+      var v = c === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
   function createUserNs() {
     return {
       id: async function () {
@@ -104,32 +119,62 @@
         }
         if (col === "tasks") {
           var sidTask = await resolveStoreIdForLog();
+          var uidTask = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
+          var rawId = data.id || docId;
+          var taskIdVal = isUuid(rawId) ? rawId : randomUuid();
+          var metaDesc = JSON.stringify({
+            kind: data.kind || "phat-sinh",
+            storeCode: data.store || "all",
+            dueTime: data.dueTime || "",
+            priority: data.priority || "tb",
+            daily: !!data.daily,
+            weekday: data.weekday || 0,
+            monthday: data.monthday || 0,
+            link: data.link || "",
+            note: data.note || "",
+            uiId: rawId
+          });
           var tRow = {
-            id: data.id || docId,
+            id: taskIdVal,
             title: data.title || "",
-            description: data.note || data.description || "",
-            store_id: sidTask,
-            assigned_by: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
+            description: metaDesc,
+            assigned_by: uidTask,
             due_date: data.due || null,
             status: data.status || "moi"
           };
+          if (sidTask) tRow.store_id = sidTask;
           var rt = await sb.from("tasks").upsert(tRow, { onConflict: "id" });
-          if (rt.error) throw rt.error;
+          if (rt.error) {
+            // Dự phòng nếu bảng tasks không có cột assigned_by hoặc due_date hoặc store_id
+            var fallbackTask = {
+              id: taskIdVal,
+              title: data.title || "",
+              description: metaDesc,
+              status: data.status || "moi"
+            };
+            var rt2 = await sb.from("tasks").upsert(fallbackTask, { onConflict: "id" });
+            if (rt2.error) throw rt2.error;
+          }
           return;
         }
         if (col === "completions") {
           var sidComp = await resolveStoreIdForLog();
+          var uidComp = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
           var cRow = {
-            task_id: data.taskId || null,
-            store_id: sidComp,
-            completed_by: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
-            result_note: JSON.stringify({ key: data.key || "x", storeCode: data.store || "", at: data.at || new Date().toISOString() })
+            task_id: isUuid(data.taskId) ? data.taskId : null,
+            completed_by: uidComp,
+            result_note: JSON.stringify({
+              uiTaskId: data.taskId || "",
+              key: data.key || "x",
+              storeCode: data.store || "",
+              at: data.at || new Date().toISOString()
+            })
           };
+          if (sidComp) cRow.store_id = sidComp;
           var rc = await sb.from("task_results").insert(cRow);
           if (rc.error) throw rc.error;
           return;
         }
-        // Cột details trên activity_logs là jsonb; nếu store_id thất bại do FK/NOT NULL sẽ thử lại với store_id của profile hoặc bỏ store_id nếu cột cho phép
         var sidLog = await resolveStoreIdForLog();
         var detailsVal = (data && typeof data === "object") ? data : { value: data };
         var uidVal = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
@@ -141,7 +186,6 @@
         if (sidLog) baseRow.store_id = sidLog;
         var rl = await sb.from("activity_logs").insert(baseRow);
         if (rl.error) {
-          // Thử lại nếu store_id gây lỗi khóa ngoại hoặc kiểu dữ liệu
           var retryRow = {
             user_id: uidVal,
             action_type: fullPath,
@@ -195,6 +239,15 @@
     };
   }
 
+  function parseTaskMeta(rawDesc) {
+    if (!rawDesc) return { note: "" };
+    try {
+      var parsed = JSON.parse(rawDesc);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch (e) {}
+    return { note: String(rawDesc) };
+  }
+
   function createColRef(col) {
     return {
       doc: function (docId) {
@@ -216,18 +269,24 @@
                 return;
               }
               var docs = (r.data || []).map(function (row) {
+                var meta = parseTaskMeta(row.description);
                 return {
                   id: row.id,
                   data: function () {
                     return {
                       id: row.id,
-                      kind: "phat-sinh",
+                      kind: meta.kind || "phat-sinh",
                       title: row.title || "",
-                      note: row.description || "",
-                      store: "all",
+                      note: meta.note !== undefined ? meta.note : (row.description || ""),
+                      store: meta.storeCode || "all",
                       due: row.due_date || "",
-                      status: row.status || "moi",
-                      priority: "tb"
+                      dueTime: meta.dueTime || "",
+                      priority: meta.priority || "tb",
+                      daily: !!meta.daily,
+                      weekday: meta.weekday || 0,
+                      monthday: meta.monthday || 0,
+                      link: meta.link || "",
+                      status: row.status || "moi"
                     };
                   }
                 };
@@ -248,7 +307,7 @@
                   id: String(row.id),
                   data: function () {
                     return {
-                      taskId: row.task_id,
+                      taskId: meta.uiTaskId || row.task_id,
                       store: meta.storeCode || "",
                       key: meta.key || "x",
                       at: meta.at || row.completed_at || 1
