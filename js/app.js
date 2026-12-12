@@ -73,21 +73,36 @@ function isoDate(v){
   return y+"-"+pad(mo)+"-"+pad(d);
 }
 var WD=["Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7","Chủ nhật"];
-function isRule(t){return !!(t&&t.kind==="dinh-ki"&&(t.daily||t.weekday||t.monthday));}
+function numList(a,one,max){var o=[];(Array.isArray(a)&&a.length?a:(one?[one]:[])).forEach(function(v){v=+v;if(v>=1&&v<=max&&o.indexOf(v)<0)o.push(v);});return o.sort(function(x,y){return x-y;});}
+function wdList(t){return numList(t&&t.weekdays,t&&t.weekday,7);}
+function mdList(t){return numList(t&&t.monthdays,t&&t.monthday,31);}
+function isRule(t){return !!(t&&t.kind==="dinh-ki"&&(t.daily||wdList(t).length||mdList(t).length));}
 /* Việc định kì: hạn của kỳ hiện tại (tuần này hoặc tháng này). Sang kỳ mới, trạng thái tự về "Mới". */
 function atTime(d,tm){var p=String(tm||"23:59").split(":");return new Date(d.getFullYear(),d.getMonth(),d.getDate(),+p[0]||0,+p[1]||0);}
 /* Nếu lần lặp của kỳ hiện tại đã qua trước lúc việc được tạo thì tính từ lần lặp kế tiếp. */
+function ruleDates(t,from,days){
+  /* các ngày đến hạn của việc tuần/tháng trong khoảng [from, from+days) */
+  var out=[],w=wdList(t),m=mdList(t);
+  for(var k=0;k<days;k++){
+    var d=new Date(from.getFullYear(),from.getMonth(),from.getDate()+k),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+    if((w.length&&w.indexOf(((d.getDay()+6)%7)+1)>=0)||(m.length&&m.some(function(x){return d.getDate()===Math.min(x,dim);})))out.push(d);
+  }
+  return out;
+}
 function occDate(t){
   if(!isRule(t))return t.due||"";
-  var n=new Date(),y=n.getFullYear(),m=n.getMonth(),c;
-  if(t.daily)c=new Date(y,m,n.getDate());
-  else if(t.weekday){var wd=(n.getDay()+6)%7;c=new Date(y,m,n.getDate()-wd+(t.weekday-1));}
-  else c=new Date(y,m,Math.min(t.monthday,new Date(y,m+1,0).getDate()));
-  var ct=t.createdAt?new Date(t.createdAt):null;
-  if(ct&&!isNaN(ct.getTime())&&atTime(c,t.dueTime)<ct){
-    if(t.daily)c=new Date(y,m,n.getDate()+1);
-    else if(t.weekday)c=new Date(c.getFullYear(),c.getMonth(),c.getDate()+7);
-    else c=new Date(y,m+1,Math.min(t.monthday,new Date(y,m+2,0).getDate()));
+  var n=new Date(),y=n.getFullYear(),mo=n.getMonth(),td=dstr(n),c;
+  if(t.daily)c=new Date(y,mo,n.getDate());
+  else{
+    var weekly=wdList(t).length>0,start,len,start2,len2;
+    if(weekly){var off=(n.getDay()+6)%7;start=new Date(y,mo,n.getDate()-off);len=7;start2=new Date(y,mo,n.getDate()-off+7);len2=7;}
+    else{start=new Date(y,mo,1);len=new Date(y,mo+1,0).getDate();start2=new Date(y,mo+1,1);len2=new Date(y,mo+2,0).getDate();}
+    var cur=ruleDates(t,start,len),all=cur.concat(ruleDates(t,start2,len2)),idx=-1;
+    for(var q=0;q<cur.length;q++)if(dstr(cur[q])<=td)idx=q;
+    if(idx<0)idx=0;
+    c=all[idx];
+    var ct=t.createdAt?new Date(t.createdAt):null;
+    if(ct&&!isNaN(ct.getTime())){while(atTime(c,t.dueTime)<ct&&idx+1<all.length){idx++;c=all[idx];}}
   }
   return dstr(c);
 }
@@ -96,7 +111,8 @@ function effDue(t){return occDate(t);}
 function targets(t){return t.store==="all"?STORES.map(function(s){return s.id;}):[t.store];}
 function compKey(t){return isRule(t)?occDate(t):"x";}
 function isDoneAt(t,s,k){var m=comps[t.id];return !!(m&&m[s]&&m[s][k]);}
-function doneLateAt(t,s,k){var m=comps[t.id],v=m&&m[s]&&m[s][k];if(!v||v===1)return false;var d=new Date(v);if(isNaN(d))return false;return d>atTime(pdate(isRule(t)?k:t.due),t.dueTime);}
+function proofOf(t,s){var m=comps[t.id],v=m&&m[s]&&m[s][compKey(t)];return (v&&v.p)||"";}
+function doneLateAt(t,s,k){var m=comps[t.id],v=m&&m[s]&&m[s][k];v=v&&v.at;if(!v)return false;var d=new Date(v);if(isNaN(d))return false;return d>atTime(pdate(isRule(t)?k:t.due),t.dueTime);}
 function lateDoneCount(t){var k=compKey(t),n=0;targets(t).forEach(function(s){if(doneLateAt(t,s,k))n++;});return n;}
 function lateAny(t){return isLate(t)||lateDoneCount(t)>0;}
 function doneCount(t){var k=compKey(t),n=0;targets(t).forEach(function(s){if(isDoneAt(t,s,k))n++;});return n;}
@@ -113,11 +129,17 @@ function notYet(t){return isRule(t)&&!t.daily&&occDate(t)>dstr(new Date());}
 function ruleLabel(t){
   if(!isRule(t))return "";
   if(t.daily)return "Hằng ngày";
-  return t.weekday?"Mỗi "+WD[t.weekday-1]+" hằng tuần":"Ngày "+t.monthday+" hằng tháng";
+  var w=wdList(t);
+  return w.length?"Mỗi "+w.map(function(x){return WD[x-1];}).join(", ")+" hằng tuần":"Ngày "+mdList(t).join(", ")+" hằng tháng";
 }
-function wdSelect(){var o='<option value="">Không chọn</option>';WD.forEach(function(n,i){o+='<option value="'+(i+1)+'">'+n+'</option>';});return '<select id="tWd">'+o+'</select>';}
+function chipBox(id,label,items){
+  var h='<div class="full chipf"><span class="cl">'+label+'<em> (chọn một hoặc nhiều)</em></span><div class="chips" id="'+id+'">';
+  items.forEach(function(x){h+='<label class="chip"><input type="checkbox" value="'+x[0]+'"><span>'+x[1]+'</span></label>';});
+  return h+'</div></div>';
+}
+function wdSelect(){return chipBox("tWd","Thứ (hằng tuần)",WD.map(function(n,i){return [i+1,n];}));}
 function dySelect(){return '<select id="tDy"><option value="">Không chọn</option><option value="1">Hằng ngày</option></select>';}
-function mdSelect(){var o='<option value="">Không chọn</option>';for(var i=1;i<=31;i++)o+='<option value="'+i+'">Ngày '+i+'</option>';return '<select id="tMd">'+o+'</select>';}
+function mdSelect(){var a=[];for(var i=1;i<=31;i++)a.push([i,i]);return chipBox("tMd","Ngày trong tháng (hằng tháng)",a);}
 function isLate(t){
   if(!t||taskDone(t)||!effDue(t))return false;
   var d=new Date();
@@ -437,16 +459,8 @@ var KIND={"dinh-ki":"Công việc định kì","phat-sinh":"Công việc phát s
 var KIND_DESC={"dinh-ki":"Việc lặp lại theo chu kỳ của khu vực.","phat-sinh":"Việc giao thêm khi có yêu cầu đột xuất."};
 function safeUrl(u){u=String(u||"").trim();return /^https?:\/\/\S+$/i.test(u)?u:"";}
 function linkBox(t){
-  var u=safeUrl(t.link),open=u?'<a class="lkopen" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Mở link công việc</a>':"";
-  if(!canEdit)return open?'<div class="lk">'+open+'</div>':"";
-  return '<div class="lk"><input type="text" class="lkin" id="lk_'+esc(t.id)+'" aria-label="Link công việc" placeholder="Link công việc (dán link nếu có)" value="'+esc(t.link||"")+'" autocomplete="off"><button class="btn ghost" data-act="savelink" data-id="'+esc(t.id)+'">Lưu link</button>'+open+'</div>';
-}
-async function saveLink(id,btn){
-  var inp=document.getElementById("lk_"+id);if(!inp||!db)return;
-  var v=inp.value.trim();
-  if(v&&!safeUrl(v)){toast("Link cần bắt đầu bằng http:// hoặc https://");return;}
-  try{await db.doc("tasks/"+id).update({link:v,updatedAt:new Date().toISOString()});toast(v?"Đã lưu link công việc":"Đã xóa link công việc");}
-  catch(e){toast("Chưa lưu được link. Cần quyền chỉnh sửa trang.");}
+  var u=safeUrl(t.link);
+  return u?'<div class="lk"><a class="lkopen" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Mở link công việc</a></div>':"";
 }
 function kindOf(t){return t.kind||"phat-sinh";}
 function vTasks(){
@@ -472,9 +486,11 @@ function vTasks(){
     h+='<section class="panel" id="formPanel"><h2>'+(et?"Chỉnh sửa công việc":"Giao việc mới")+'</h2><form class="form'+(sub==="dinh-ki"?" form6":"")+'" id="tf">'
      +'<label class="full">Nội dung<input type="text" id="tTitle" maxlength="140" required placeholder="Ví dụ: Sắp xếp lại khu trưng bày hàng mới"></label>'
      +'<label>Cửa hàng'+storeSel("tStore",false,"all")+'</label>'
-     +(sub==="dinh-ki"?'<label>Ngày'+dySelect()+'</label><label>Thứ'+wdSelect()+'</label><label>Tháng'+mdSelect()+'</label>':'<label>Ngày<input type="text" id="tDue" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" autocomplete="off" value="'+vnDate(addDays(3))+'"></label>')
+     +(sub==="dinh-ki"?'<label>Ngày (hằng ngày)'+dySelect()+'</label>':'<label>Ngày<input type="date" id="tDue" value="'+addDays(3)+'"></label>')
      +'<label>Giờ<input type="time" id="tTime" value="17:00"></label>'
      +'<label>Mức độ<select id="tPri"><option value="tb" selected>Bình thường</option><option value="cao">Ưu tiên cao</option></select></label>'
+     +(sub==="dinh-ki"?wdSelect()+mdSelect():"")
+     +'<label class="full">Link công việc<input type="text" id="tLink" maxlength="500" placeholder="Dán link nếu có (bắt đầu bằng http:// hoặc https://)" autocomplete="off"></label>'
      +'<label class="full">Ghi chú<textarea id="tNote" rows="2" maxlength="400" placeholder="Yêu cầu cụ thể, số liệu cần báo lại"></textarea></label>'
      +'<div class="full"><button class="btn" type="submit">'+(et?"Lưu thay đổi":"Giao việc")+'</button>'+(et?' <button class="btn ghost" type="button" data-act="cancel-edit">Hủy</button>':"")+'</div></form></section>';
   }
@@ -510,8 +526,11 @@ function fillTasks(){
      +(late?'<span class="pill bad">Quá hạn</span>':(lateDoneCount(t)?'<span class="pill warn">Hoàn thành trễ'+(targets(t).length>1?' ('+lateDoneCount(t)+')':'')+'</span>':""))+'</span></div>'
      +'<div class="meta"><span>'+esc(t.store==="all"?"Toàn bộ cửa hàng":(s?s.n+" · Team "+s.t:""))+'</span><span>Hạn <span class="num">'+(t.dueTime?esc(t.dueTime)+" ":"")+fdate(effDue(t))+'</span></span>'+(ruleLabel(t)?'<span class="pill mute">'+esc(ruleLabel(t))+'</span>':"")+'</div>'
      +(t.note?'<div class="note">'+esc(t.note)+'</div>':"")
-     +linkBox(t)
-     +'<div class="acts">';
+     +linkBox(t);
+    var pfS=(sel&&sel!=="__all")?sel:"",pfV=pfS?proofOf(t,pfS):"",pfU=safeUrl(pfV);
+    if(canDo())h+='<div class="pf"><input type="text" class="pfin" id="pf_'+esc(t.id)+'" data-s="'+esc(sel||"")+'" data-sv="'+esc(pfV)+'" aria-label="Link nghiệm thu (nếu có)" placeholder="Link nghiệm thu (nếu có)" maxlength="500" autocomplete="off" value="'+esc(pfV)+'"><button class="btn ghost" data-act="savepf" data-id="'+esc(t.id)+'">Lưu link</button>'+(pfU?'<a class="lkopen" href="'+esc(pfU)+'" target="_blank" rel="noopener noreferrer">Mở link nghiệm thu</a>':"")+'</div>';
+    else if(pfU)h+='<div class="pf"><a class="lkopen" href="'+esc(pfU)+'" target="_blank" rel="noopener noreferrer">Mở link nghiệm thu</a></div>';
+    h+='<div class="acts">';
     if(t.store==="all"&&canDo()){
       h+='<select class="csel" aria-label="Cửa hàng hoàn thành"><option value="">Chọn cửa hàng</option>'+(canEdit?'<option value="__all"'+(sel==="__all"?" selected":"")+'>Toàn bộ cửa hàng</option>':"");
       STORES.slice().sort(function(a,b){return +a.id-+b.id;}).filter(function(x){return inScope(x.id);}).forEach(function(x){h+='<option value="'+esc(x.id)+'"'+(x.id===sel?" selected":"")+'>'+esc(x.id+" - "+x.n)+'</option>';});
@@ -522,7 +541,9 @@ function fillTasks(){
     if(canEdit)h+='<button class="btn ghost" data-act="del" data-id="'+esc(t.id)+'">Xóa</button><button class="btn ghost" data-act="edit" data-id="'+esc(t.id)+'">Chỉnh sửa</button>';
     h+='</div></div>';
   });
+  var keepPf={};el.querySelectorAll(".pfin").forEach(function(i){if(i.value!==i.getAttribute("data-sv"))keepPf[i.id]={s:i.getAttribute("data-s"),v:i.value};});
   el.innerHTML=h;
+  Object.keys(keepPf).forEach(function(k){var i=document.getElementById(k);if(i&&i.getAttribute("data-s")===keepPf[k].s)i.value=keepPf[k].v;});
 }
 var tsF={from:"",to:"",kind:"",auto:true};
 function pdate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
@@ -533,7 +554,8 @@ function occList(t,from,to){
   var ct=t.createdAt?new Date(t.createdAt):null;
   for(var d=pdate(from),end=pdate(hi);d<=end;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){
     var dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
-    var ok=t.daily||(t.weekday&&((d.getDay()+6)%7)+1===t.weekday)||(t.monthday&&d.getDate()===Math.min(t.monthday,dim));
+    var wl=wdList(t),ml=mdList(t);
+    var ok=t.daily||(wl.length&&wl.indexOf(((d.getDay()+6)%7)+1)>=0)||(ml.length&&ml.some(function(x){return d.getDate()===Math.min(x,dim);}));
     if(!ok)continue;
     if(ct&&!isNaN(ct.getTime())&&atTime(d,t.dueTime)<ct)continue;
     out.push(dstr(d));
@@ -600,7 +622,9 @@ function fillStats(){
   h+='</tbody></table></div><div class="sub2" style="margin-top:10px">Mỗi lần đến hạn của một công việc tính là một việc cho từng cửa hàng được giao. "Chưa hoàn thành" gồm cả việc đã trễ. "Đã trễ" gồm việc quá hạn chưa xong và việc đã hoàn thành nhưng sau giờ hạn; "Tỷ lệ đúng hạn" chỉ tính việc hoàn thành trước hạn. Việc chưa tới hạn trong ngày vẫn tính là chưa hoàn thành.</div>';
   el.innerHTML=h;
 }
-async function toggleDone(id,store){
+async function toggleDone(id,store,proof){
+  proof=(proof||"").trim();
+  if(proof&&!safeUrl(proof)){toast("Link nghiệm thu cần bắt đầu bằng http:// hoặc https://");return;}
   if(!db)return;
   var t=tasks.filter(function(x){return x.id===id;})[0]; if(!t)return;
   if(!canDo()){toast("Bạn chưa được cấp quyền đánh dấu hoàn thành.");return;}
@@ -612,7 +636,7 @@ async function toggleDone(id,store){
       await Promise.all(tg.map(function(x){
         if(every)return Promise.all([db.doc("completions/"+id+"__"+x+"__"+k0).delete(),db.doc("completions/"+id+"__"+x).delete().catch(function(){})]);
         if(isDoneAt(t,x,k0))return null;
-        return db.doc("completions/"+id+"__"+x+"__"+k0).set({taskId:id,store:x,key:k0,at:new Date().toISOString()});
+        return db.doc("completions/"+id+"__"+x+"__"+k0).set({taskId:id,store:x,key:k0,at:new Date().toISOString(),proof:proof});
       }));
       toast(every?"Đã bỏ hoàn thành toàn bộ cửa hàng":"Đã hoàn tất công việc cho toàn bộ cửa hàng");
     }catch(e5){toast("Chưa lưu được. Bạn có thể không có quyền cập nhật.");}
@@ -625,8 +649,25 @@ async function toggleDone(id,store){
     if(cur){
       await db.doc("completions/"+did).delete();
       try{await db.doc("completions/"+old).delete();}catch(e1){}
-    }else await db.doc("completions/"+did).set({taskId:id,store:store,key:key,at:new Date().toISOString()});
+    }else await db.doc("completions/"+did).set({taskId:id,store:store,key:key,at:new Date().toISOString(),proof:proof});
   }catch(e){toast("Chưa lưu được. Bạn có thể không có quyền cập nhật.");}
+}
+async function saveProof(id,store,proof){
+  if(!db)return;
+  var t=tasks.filter(function(x){return x.id===id;})[0];if(!t)return;
+  proof=(proof||"").trim();
+  if(proof&&!safeUrl(proof)){toast("Link nghiệm thu cần bắt đầu bằng http:// hoặc https://");return;}
+  if(!canDo()){toast("Bạn chưa được cấp quyền cập nhật.");return;}
+  var key=compKey(t),list=store==="__all"?scopeTargets(t):[store];
+  if(!list.length||(store!=="__all"&&!store)){toast("Chọn cửa hàng trước.");return;}
+  list=list.filter(function(x){return inScope(x)&&targets(t).indexOf(x)>=0;});
+  var done=list.filter(function(x){return isDoneAt(t,x,key);});
+  if(!done.length){toast("Công việc chưa hoàn thành. Bấm Hoàn thành để lưu kèm link nghiệm thu.");return;}
+  try{
+    await Promise.all(done.map(function(x){var m=comps[t.id]&&comps[t.id][x]&&comps[t.id][x][key];
+      return db.doc("completions/"+id+"__"+x+"__"+key).set({taskId:id,store:x,key:key,at:(m&&m.at)||new Date().toISOString(),proof:proof});}));
+    toast(proof?"Đã lưu link nghiệm thu":"Đã xóa link nghiệm thu");
+  }catch(e){toast("Chưa lưu được link nghiệm thu.");}
 }
 async function delTask(id){
   if(!db)return;
@@ -639,29 +680,32 @@ async function addTask(e){
   e.preventDefault();
   if(!db){toast("Cần đăng nhập để giao việc.");return;}
   var title=document.getElementById("tTitle").value.trim(); if(!title)return;
-  var due="",wd="",md="",dy="";
+  var due="",wd=[],md=[],dy="";
   if(sub==="dinh-ki"){
-    dy=document.getElementById("tDy").value;wd=document.getElementById("tWd").value;md=document.getElementById("tMd").value;
-    if((dy?1:0)+(wd?1:0)+(md?1:0)!==1){toast("Chọn một trong ba: Ngày (hằng ngày), Thứ (hằng tuần) hoặc Tháng (hằng tháng).");return;}
+    function pick(id){return [].slice.call(document.querySelectorAll("#"+id+" input:checked")).map(function(x){return +x.value;});}
+    dy=document.getElementById("tDy").value;wd=pick("tWd");md=pick("tMd");
+    if((dy?1:0)+(wd.length?1:0)+(md.length?1:0)!==1){toast("Chọn một trong ba: Hằng ngày, Thứ (hằng tuần) hoặc Ngày trong tháng (hằng tháng).");return;}
   }else{
-    due=isoDate(document.getElementById("tDue").value);
-    if(!due){toast("Ngày chưa đúng. Nhập theo dạng 13/12/2026.");return;}
+    due=document.getElementById("tDue").value;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(due)){toast("Chọn ngày trong bảng lịch.");return;}
   }
+  var linkV=(document.getElementById("tLink").value||"").trim();
+  if(linkV&&!safeUrl(linkV)){toast("Link cần bắt đầu bằng http:// hoặc https://");return;}
   var et=editId?tasks.filter(function(x){return x.id===editId;})[0]:null;
   if(et){
     var nowIso=new Date().toISOString();
-    var upd={title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd?+wd:0,monthday:md?+md:0,dueTime:document.getElementById("tTime").value||"",priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),updatedAt:nowIso};
-    var sched=(et.due||"")!==due||!!et.daily!==!!dy||(et.weekday||0)!==upd.weekday||(et.monthday||0)!==upd.monthday||(et.dueTime||"")!==upd.dueTime;
+    var upd={title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd[0]||0,monthday:md[0]||0,weekdays:wd,monthdays:md,dueTime:document.getElementById("tTime").value||"",priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),link:linkV,updatedAt:nowIso};
+    var sched=(et.due||"")!==due||!!et.daily!==!!dy||wdList(et).join()!==wd.join()||mdList(et).join()!==md.join()||(et.dueTime||"")!==upd.dueTime;
     if(sched&&kindOf(et)==="dinh-ki")upd.createdAt=nowIso;
     try{await db.doc("tasks/"+et.id).update(upd);editId="";toast("Đã lưu thay đổi");render();}
     catch(err){toast("Chưa lưu được thay đổi. Cần quyền chỉnh sửa trang.");}
     return;
   }
   var id="t"+Date.now().toString(36);
-  var obj={id:id,kind:sub||"phat-sinh",title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd?+wd:0,monthday:md?+md:0,dueTime:document.getElementById("tTime").value||"",
-    priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),status:"moi",
+  var obj={id:id,kind:sub||"phat-sinh",title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd[0]||0,monthday:md[0]||0,weekdays:wd,monthdays:md,dueTime:document.getElementById("tTime").value||"",
+    priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),link:linkV,status:"moi",
     createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
-  try{await db.doc("tasks/"+id).set(obj);document.getElementById("tTitle").value="";document.getElementById("tNote").value="";toast("Đã giao việc");}
+  try{await db.doc("tasks/"+id).set(obj);document.getElementById("tTitle").value="";document.getElementById("tNote").value="";document.getElementById("tLink").value="";toast("Đã giao việc");}
   catch(err){toast("Chưa giao được việc. Thử lại sau.");}
 }
 
@@ -669,9 +713,9 @@ async function addTask(e){
 function fillForm(){
   var et=tasks.filter(function(x){return x.id===editId;})[0]; if(!et)return;
   function set(id,v){var e=document.getElementById(id);if(e)e.value=v;}
-  set("tTitle",et.title||"");set("tStore",et.store||"all");set("tPri",et.priority||"tb");set("tNote",et.note||"");set("tTime",et.dueTime||"");
-  if(sub==="dinh-ki"){set("tDy",et.daily?"1":"");set("tWd",et.weekday?String(et.weekday):"");set("tMd",et.monthday?String(et.monthday):"");}
-  else set("tDue",vnDate(et.due));
+  set("tTitle",et.title||"");set("tStore",et.store||"all");set("tPri",et.priority||"tb");set("tNote",et.note||"");set("tLink",et.link||"");set("tTime",et.dueTime||"");
+  if(sub==="dinh-ki"){set("tDy",et.daily?"1":"");var w0=wdList(et),m0=mdList(et);[].forEach.call(document.querySelectorAll("#tWd input"),function(x){x.checked=w0.indexOf(+x.value)>=0;});[].forEach.call(document.querySelectorAll("#tMd input"),function(x){x.checked=m0.indexOf(+x.value)>=0;});}
+  else set("tDue",et.due||"");
 }
 function updateBadge(){
   var b=document.getElementById("navBadge"); if(!b)return;
@@ -711,10 +755,6 @@ function route(){
 }
 document.getElementById("main").addEventListener("input",function(e){
   if(e.target.id==="pQ"){clearTimeout(pSearchT);pSearchT=setTimeout(permSearch,250);return;}
-  if(e.target.id!=="tDue")return;
-  var d=e.target.value.replace(/\D/g,"").slice(0,8),o=d;
-  if(d.length>4)o=d.slice(0,2)+"/"+d.slice(2,4)+"/"+d.slice(4); else if(d.length>2)o=d.slice(0,2)+"/"+d.slice(2);
-  e.target.value=o;
 });
 document.getElementById("main").addEventListener("change",function(e){
   var pe=e.target.closest&&e.target.closest(".pe");
@@ -725,12 +765,13 @@ document.getElementById("main").addEventListener("focusin",function(e){if(e.targ
 document.getElementById("main").addEventListener("click",function(e){
   var b=e.target.closest("button[data-act]"); if(!b)return;
   var act=b.dataset.act,id=b.dataset.id;
-  if(act==="done"){var cs=b.closest(".acts").querySelector(".csel"),t0=tasks.filter(function(x){return x.id===id;})[0];toggleDone(id,cs?cs.value:(t0?t0.store:""));}
+  if(act==="done"){var cs=b.closest(".acts").querySelector(".csel"),t0=tasks.filter(function(x){return x.id===id;})[0];var pin=document.getElementById("pf_"+id);toggleDone(id,cs?cs.value:(t0?t0.store:""),pin?pin.value:"");}
+  else if(act==="savepf"){var cs2=b.closest(".task").querySelector(".csel"),t1=tasks.filter(function(x){return x.id===id;})[0],pin2=document.getElementById("pf_"+id);saveProof(id,cs2?cs2.value:(t1?t1.store:""),pin2?pin2.value:"");}
   else if(act==="del"){
     if(b.dataset.armed){delTask(id);}
     else{b.dataset.armed="1";b.textContent="Bấm lại để xóa";setTimeout(function(){if(b.isConnected){delete b.dataset.armed;b.textContent="Xóa";}},3000);}
   }
-  else if(act==="savelink"){saveLink(id,b);}
+  
   else if(act==="perm-add"){addPerm(id);}
   else if(act==="perm-del"){
     if(b.dataset.armed){try{db.doc("perms/"+id).delete();toast("Đã xóa. Người này về quyền mặc định.");}catch(e){toast("Chưa xóa được.");}}
@@ -950,7 +991,7 @@ route();
     },function(){clearTimeout(timer);tasksState="error";if(tab==="cong-viec")fillTasks();});
     try{db.collection("completions").onSnapshot(function(snap){
       var m={};
-      snap.docs.forEach(function(d){var c=d.data();if(c&&c.taskId&&c.store){var a=(m[c.taskId]=m[c.taskId]||{});(a[c.store]=a[c.store]||{})[c.key]=c.at||1;}});
+      snap.docs.forEach(function(d){var c=d.data();if(c&&c.taskId&&c.store){var a=(m[c.taskId]=m[c.taskId]||{});(a[c.store]=a[c.store]||{})[c.key]={at:c.at||"",p:c.proof||""};}});
       comps=m;updateBadge();
       refreshTasks();
     },function(){});}catch(e3){}

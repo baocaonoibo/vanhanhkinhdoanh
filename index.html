@@ -7,80 +7,34 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  .auth-gate {
-    min-height: 100dvh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: var(--bg, #f4f5f7);
-  }
-  .auth-card {
-    width: 100%;
-    max-width: 400px;
-    background: var(--card, #ffffff);
-    border: 1px solid var(--line, #e2e6ec);
-    border-radius: 14px;
-    padding: 28px 24px;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-  }
-  .auth-card h1 {
-    margin: 0 0 6px;
-    font-size: 20px;
-    font-weight: 700;
-  }
-  .auth-sub {
-    margin: 0 0 20px;
-    font-size: 13px;
-    color: var(--muted, #64748b);
-    line-height: 1.5;
-  }
-  .auth-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 14px;
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .auth-field input {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 10px 12px;
-    border: 1px solid var(--line, #cbd5e1);
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 14px;
-    background: #fff;
-    color: inherit;
-  }
-  .auth-field input:focus {
-    outline: 2px solid #0f172a;
-    outline-offset: 1px;
-  }
-  .auth-btn {
-    width: 100%;
-    padding: 11px 16px;
-    border: 0;
-    border-radius: 8px;
-    background: #0f172a;
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .auth-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-  .auth-err {
-    margin-top: 12px;
-    font-size: 13px;
-    color: #b91c1c;
-    min-height: 18px;
-    line-height: 1.45;
-  }
+  .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
+  .auth-gate[hidden]{display:none}
+  .auth-card{width:100%;max-width:400px;background:#fff;border:1px solid #e2e2e2;border-top:4px solid #d3121f;border-radius:10px;padding:28px 24px;box-shadow:0 10px 30px rgba(0,0,0,.07);color:#000}
+  .auth-card h1{margin:0 0 6px;font-size:21px;font-weight:700}
+  .auth-sub{margin:0 0 20px;font-size:13px;color:#4d4d4d;line-height:1.5}
+  .auth-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:13px;font-weight:600}
+  .auth-field input[type=email],.auth-field input[type=text],.auth-field input[type=password]{width:100%;box-sizing:border-box;height:42px;padding:9px 12px;border:1px solid #cfcfcf;border-radius:8px;font-family:inherit;font-size:14px;background:#fff;color:#000}
+  .auth-field input:focus{outline:2px solid #d3121f;outline-offset:1px;border-color:#d3121f}
+  .auth-field input[aria-invalid=true]{border-color:#a3141c;background:#fdecee}
+  .pw{position:relative}
+  .pw input{padding-right:84px!important}
+  .pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#d3121f;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+  .pw-toggle:hover{background:#fdecee}
+  .pw-toggle:focus-visible{outline:2px solid #d3121f}
+  .auth-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 16px;font-size:13px}
+  .auth-chk{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:500;font-size:13px;color:#000}
+  .auth-chk input{width:16px;height:16px;accent-color:#d3121f;margin:0}
+  .auth-link{border:0;background:none;padding:0;color:#d3121f;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+  .auth-link:hover{text-decoration:underline}
+  .auth-btn{width:100%;height:44px;border:0;border-radius:8px;background:#d3121f;color:#fff;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .auth-btn:hover{background:#b80f1b}
+  .auth-btn:disabled{opacity:.6;cursor:not-allowed}
+  .auth-btn:focus-visible{outline:2px solid #000;outline-offset:2px}
+  .auth-err{margin-top:12px;padding:0;font-size:13px;color:#a3141c;line-height:1.45}
+  .auth-err:not(:empty){padding:9px 11px;background:#fdecee;border:1px solid #f1b9be;border-radius:8px}
+  .auth-ok{margin-top:12px;font-size:13px;color:#16805a;line-height:1.45}
+  .auth-ok:not(:empty){padding:9px 11px;background:#e8f5ef;border:1px solid #b9dfcd;border-radius:8px}
+  .auth-back{margin-top:14px;text-align:center}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -95,20 +49,41 @@
 <body>
 
 <div class="auth-gate" id="authGate">
-  <form class="auth-card" id="authForm" autocomplete="on">
-    <h1>Điều hành khu vực</h1>
-    <p class="auth-sub">Đăng nhập bằng tài khoản được cấp để truy cập hệ thống quản lý chuỗi cửa hàng.</p>
-    <label class="auth-field">
-      <span>Email</span>
-      <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="nhap-email@domain.com" required>
-    </label>
-    <label class="auth-field">
-      <span>Mật khẩu</span>
-      <input type="password" id="authPassword" name="password" autocomplete="current-password" placeholder="••••••••" required>
-    </label>
-    <button type="submit" class="auth-btn" id="authSubmit">Đăng nhập</button>
-    <div class="auth-err" id="authErr" role="alert" aria-live="polite"></div>
-  </form>
+  <div class="auth-card">
+    <form id="authForm" autocomplete="on" novalidate>
+      <h1>Điều hành khu vực</h1>
+      <p class="auth-sub">Đăng nhập bằng tài khoản được cấp để truy cập hệ thống quản lý chuỗi cửa hàng.</p>
+      <label class="auth-field" for="authEmail">
+        <span>Tên đăng nhập (email)</span>
+        <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="nhap-email@domain.com" inputmode="email" autocapitalize="off" spellcheck="false">
+      </label>
+      <label class="auth-field" for="authPassword">
+        <span>Mật khẩu</span>
+        <span class="pw">
+          <input type="password" id="authPassword" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu">
+          <button type="button" class="pw-toggle" id="pwToggle" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+        </span>
+      </label>
+      <div class="auth-row">
+        <label class="auth-chk"><input type="checkbox" id="authRemember"> Ghi nhớ</label>
+        <button type="button" class="auth-link" id="forgotLink">Quên mật khẩu?</button>
+      </div>
+      <button type="submit" class="auth-btn" id="authSubmit">Đăng nhập</button>
+      <div class="auth-err" id="authErr" role="alert" aria-live="polite"></div>
+    </form>
+    <form id="forgotForm" autocomplete="on" novalidate hidden>
+      <h1>Quên mật khẩu</h1>
+      <p class="auth-sub">Nhập email đăng nhập. Hệ thống sẽ gửi đường dẫn đặt lại mật khẩu tới email đó.</p>
+      <label class="auth-field" for="forgotEmail">
+        <span>Tên đăng nhập (email)</span>
+        <input type="email" id="forgotEmail" autocomplete="username" placeholder="nhap-email@domain.com" inputmode="email" autocapitalize="off" spellcheck="false">
+      </label>
+      <button type="submit" class="auth-btn" id="forgotSubmit">Gửi yêu cầu</button>
+      <div class="auth-err" id="forgotErr" role="alert" aria-live="polite"></div>
+      <div class="auth-ok" id="forgotOk" aria-live="polite"></div>
+      <div class="auth-back"><button type="button" class="auth-link" id="backLink">← Quay lại đăng nhập</button></div>
+    </form>
+  </div>
 </div>
 
 <div class="shell norail" id="shell" hidden>
@@ -188,6 +163,7 @@
     authSubmit.disabled = false;
     authSubmit.textContent = 'Đăng nhập';
     authErr.textContent = message || '';
+    forgotForm.hidden = true; authForm.hidden = false;
   }
 
   async function loadProfileAndEnterApp(session) {
@@ -223,28 +199,104 @@
     loadAppScriptsOnce();
   }
 
+  const EMAIL_KEY = 'dh_login_email';
+  const authRemember = document.getElementById('authRemember');
+  const pwToggle = document.getElementById('pwToggle');
+  const forgotForm = document.getElementById('forgotForm');
+  const forgotEmail = document.getElementById('forgotEmail');
+  const forgotErr = document.getElementById('forgotErr');
+  const forgotOk = document.getElementById('forgotOk');
+  const forgotSubmit = document.getElementById('forgotSubmit');
+
+  function store(k, v) {
+    try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+    return null;
+  }
+  function mark(el, on) { if (on) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); }
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const savedEmail = store(EMAIL_KEY);
+  if (savedEmail) { authEmail.value = savedEmail; authRemember.checked = true; }
+
+  [authEmail, authPassword].forEach((el) => el.addEventListener('input', () => { mark(el, false); authErr.textContent = ''; }));
+
+  pwToggle.addEventListener('click', () => {
+    const show = authPassword.type === 'password';
+    authPassword.type = show ? 'text' : 'password';
+    pwToggle.textContent = show ? 'Ẩn' : 'Hiện';
+    pwToggle.setAttribute('aria-pressed', String(show));
+    pwToggle.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    authPassword.focus();
+  });
+
+  function loginMessage(error) {
+    const msg = String((error && error.message) || '').toLowerCase();
+    const status = error && error.status;
+    if (status === 429 || msg.includes('rate limit') || msg.includes('too many')) return 'Bạn đã thử quá nhiều lần. Đợi vài phút rồi thử lại.';
+    if (msg.includes('email not confirmed')) return 'Tài khoản chưa được xác nhận email. Liên hệ ASM để được hỗ trợ.';
+    if (msg.includes('banned') || msg.includes('locked') || msg.includes('disabled')) return 'Tài khoản đang bị khóa. Liên hệ ASM để được mở khóa.';
+    if (msg.includes('fetch') || msg.includes('network') || status === 0 || status >= 500) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    return 'Email hoặc mật khẩu không đúng. Kiểm tra lại và thử lại.';
+  }
+
   authForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     authErr.textContent = '';
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    mark(authEmail, false); mark(authPassword, false);
+    if (!email) { mark(authEmail, true); authErr.textContent = 'Nhập tên đăng nhập (email).'; authEmail.focus(); return; }
+    if (!EMAIL_RE.test(email)) { mark(authEmail, true); authErr.textContent = 'Tên đăng nhập là địa chỉ email, ví dụ ten@congty.com.'; authEmail.focus(); return; }
+    if (!password) { mark(authPassword, true); authErr.textContent = 'Nhập mật khẩu.'; authPassword.focus(); return; }
+
     authSubmit.disabled = true;
     authSubmit.textContent = 'Đang đăng nhập...';
 
-    const email = authEmail.value.trim();
-    const password = authPassword.value;
+    let data = null, error = null;
+    try {
+      const res = await supabaseClient.auth.signInWithPassword({ email, password });
+      data = res.data; error = res.error;
+    } catch (ex) { error = { message: 'network', status: 0 }; }
 
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error || !data?.session) {
+    if (error || !data || !data.session) {
       authSubmit.disabled = false;
       authSubmit.textContent = 'Đăng nhập';
-      authErr.textContent = 'Email hoặc mật khẩu không chính xác.';
+      authErr.textContent = loginMessage(error);
+      const bad = authErr.textContent.startsWith('Email hoặc mật khẩu');
+      if (bad) { mark(authEmail, true); mark(authPassword, true); authPassword.value = ''; authPassword.focus(); }
       return;
     }
 
+    if (authRemember.checked) store(EMAIL_KEY, email); else store(EMAIL_KEY, null);
+    authPassword.value = '';
     await loadProfileAndEnterApp(data.session);
+  });
+
+  /* Quên mật khẩu */
+  document.getElementById('forgotLink').addEventListener('click', () => {
+    authForm.hidden = true; forgotForm.hidden = false;
+    forgotErr.textContent = ''; forgotOk.textContent = '';
+    forgotEmail.value = authEmail.value.trim();
+    forgotEmail.focus();
+  });
+  document.getElementById('backLink').addEventListener('click', () => {
+    forgotForm.hidden = true; authForm.hidden = false; authEmail.focus();
+  });
+  forgotForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    forgotErr.textContent = ''; forgotOk.textContent = '';
+    const email = forgotEmail.value.trim();
+    mark(forgotEmail, false);
+    if (!email || !EMAIL_RE.test(email)) { mark(forgotEmail, true); forgotErr.textContent = 'Nhập email đăng nhập hợp lệ để đặt lại mật khẩu.'; forgotEmail.focus(); return; }
+    forgotSubmit.disabled = true;
+    try {
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error && (error.status === 429 || /rate limit|too many/i.test(error.message || ''))) forgotErr.textContent = 'Bạn đã thử quá nhiều lần. Đợi vài phút rồi thử lại.';
+      else forgotOk.textContent = 'Đã gửi yêu cầu đặt lại mật khẩu. Nếu email có trong hệ thống, hướng dẫn sẽ được gửi tới hộp thư của bạn.';
+    } catch (ex) {
+      forgotErr.textContent = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    }
+    forgotSubmit.disabled = false;
   });
 
   logoutBtn.addEventListener('click', async () => {

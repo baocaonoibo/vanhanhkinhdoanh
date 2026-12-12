@@ -121,7 +121,8 @@ i.good{background:var(--good)} i.warn{background:var(--warn)} i.bad{background:v
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:14px 18px;margin-bottom:14px}
 .kp .v{font-size:18px;font-weight:600}
 .lk{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
-.lk .lkin{flex:1 1 220px;min-width:0;font-size:13px;padding:5px 8px}
+.pf{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}
+.pf .pfin{flex:1 1 240px;min-width:0;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--fg)}
 .lkopen{font-size:12.5px;font-weight:600;color:var(--accent);text-decoration:none}
 .lkopen:hover{text-decoration:underline}
 .pe{display:grid;gap:12px}
@@ -171,6 +172,14 @@ label{font-size:12px;color:var(--muted);font-weight:600;display:grid;gap:4px}
 .btn.ghost:hover{color:var(--fg)}
 .form{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
 .form .full{grid-column:1/-1}
+.chipf{display:flex;flex-direction:column;gap:6px}
+.chipf .cl{font-size:12.5px;font-weight:600}.chipf .cl em{font-style:normal;font-weight:400;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative;display:inline-flex;margin:0}
+.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#000;font-size:13px}
+.chip input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .form select,.form input[type=text],.form input[type=date],.form input[type=time]{width:100%;height:38px;font-size:14px;line-height:1.2;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:7px 9px;overflow:hidden}
 .form input[type=time]::-webkit-datetime-edit,.form input[type=date]::-webkit-datetime-edit{padding:0}
 .form input[type=time],.form input[type=date]{background:#ffffff;color:#000000}
