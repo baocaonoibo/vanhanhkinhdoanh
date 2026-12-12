@@ -85,6 +85,28 @@
     return { note: String(rawDesc) };
   }
 
+  async function writeTaskLogFallback(sb, fullPath, data) {
+    var sidLog = await resolveStoreIdForLog();
+    var uidVal = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
+    var detailsVal = Object.assign({ _deleted: false }, data || {});
+    var baseRow = {
+      user_id: uidVal,
+      action_type: fullPath,
+      details: detailsVal
+    };
+    if (sidLog) baseRow.store_id = sidLog;
+    var rl = await sb.from("activity_logs").insert(baseRow);
+    if (rl.error) {
+      var retryRow = {
+        user_id: uidVal,
+        action_type: fullPath,
+        details: detailsVal
+      };
+      var rl2 = await sb.from("activity_logs").insert(retryRow);
+      if (rl2.error) throw rl2.error;
+    }
+  }
+
   function createUserNs() {
     return {
       id: async function () {
@@ -143,60 +165,16 @@
           return;
         }
         if (col === "tasks") {
-          var sidTask = await resolveStoreIdForLog();
-          var uidTask = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
+          // Ghi trực tiếp công việc qua activity_logs (action_type = 'tasks/<id>') để tránh lỗi 400 từ schema/RLS của bảng tasks
           var rawId = data.id || docId;
-          var taskIdVal = isUuid(rawId) ? rawId : randomUuid();
-          var metaDesc = JSON.stringify({
-            kind: data.kind || "phat-sinh",
-            storeCode: data.store || "all",
-            dueTime: data.dueTime || "",
-            priority: data.priority || "tb",
-            daily: !!data.daily,
-            weekday: data.weekday || 0,
-            monthday: data.monthday || 0,
-            link: data.link || "",
-            note: data.note || "",
-            uiId: rawId
-          });
-          var tRow = {
-            id: taskIdVal,
-            title: data.title || "",
-            description: metaDesc,
-            assigned_by: uidTask,
-            due_date: data.due || null,
-            status: data.status || "moi"
-          };
-          if (sidTask) tRow.store_id = sidTask;
-          var rt = await sb.from("tasks").upsert(tRow, { onConflict: "id" });
-          if (rt.error) {
-            // Dự phòng khi bảng tasks có id kiểu text hoặc thiếu cột phụ
-            var altId = String(rawId || taskIdVal);
-            var fallbackTask = {
-              id: altId,
-              title: data.title || "",
-              description: metaDesc,
-              status: data.status || "moi"
-            };
-            if (sidTask) fallbackTask.store_id = sidTask;
-            var rt2 = await sb.from("tasks").upsert(fallbackTask, { onConflict: "id" });
-            if (rt2.error) {
-              var minimalTask = {
-                id: altId,
-                title: data.title || "",
-                description: metaDesc
-              };
-              var rt3 = await sb.from("tasks").upsert(minimalTask, { onConflict: "id" });
-              if (rt3.error) throw rt3.error;
-            }
-          }
+          await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId }));
           return;
         }
         if (col === "completions") {
           var sidComp = await resolveStoreIdForLog();
           var uidComp = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
           var cRow = {
-            task_id: isUuid(data.taskId) ? data.taskId : null,
+            task_id: null,
             completed_by: uidComp,
             result_note: JSON.stringify({
               uiTaskId: data.taskId || "",
@@ -207,7 +185,9 @@
           };
           if (sidComp) cRow.store_id = sidComp;
           var rc = await sb.from("task_results").insert(cRow);
-          if (rc.error) throw rc.error;
+          if (rc.error) {
+            await writeTaskLogFallback(sb, fullPath, data);
+          }
           return;
         }
         var sidLog = await resolveStoreIdForLog();
@@ -237,8 +217,7 @@
         var sb = getClient();
         if (!sb) throw new Error("Chưa kết nối Supabase");
         if (col === "tasks") {
-          var r = await sb.from("tasks").delete().eq("id", docId);
-          if (r.error) throw r.error;
+          await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
         }
       },
       onSnapshot: function (cb) {
@@ -272,7 +251,6 @@
   function mapTaskRowToDoc(row) {
     var meta = parseTaskMeta(row.description);
     var docId = meta.uiId || row.id;
-    // Đảm bảo công việc luôn có loại hợp lệ (dinh-ky hoặc phat-sinh) để tab Công việc hiển thị
     var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
     return {
       id: docId,
@@ -311,32 +289,33 @@
         (async function () {
           try {
             if (col === "tasks") {
-              var r = await sb.from("tasks").select("*");
-              if (r.error) {
-                // Nếu bảng tasks gặp lỗi schema/RLS, thử dự phòng đọc từ activity_logs (action_type = 'tasks/...')
-                var rFallback = await sb
-                  .from("activity_logs")
-                  .select("action_type, details, created_at")
-                  .like("action_type", "tasks/%")
-                  .order("created_at", { ascending: true });
-                if (!rFallback.error && rFallback.data && rFallback.data.length) {
-                  var byId = {};
-                  rFallback.data.forEach(function (lrow) {
-                    var p = parseDetails(lrow.details);
-                    if (p && p.title) {
-                      var tid = p.id || String(lrow.action_type || "").slice("tasks/".length);
-                      byId[tid] = mapTaskRowToDoc(Object.assign({ id: tid, description: JSON.stringify(p), created_at: lrow.created_at }, p));
-                    }
-                  });
-                  cb({ docs: Object.keys(byId).map(function (k) { return byId[k]; }) });
-                  return;
-                }
-                if (errCb) errCb(r.error);
-                else cb({ docs: [] });
-                return;
+              var mergedById = {};
+              var rLog = await sb
+                .from("activity_logs")
+                .select("action_type, details, created_at")
+                .like("action_type", "tasks/%")
+                .order("created_at", { ascending: true });
+              if (!rLog.error && Array.isArray(rLog.data)) {
+                rLog.data.forEach(function (lrow) {
+                  var p = parseDetails(lrow.details);
+                  if (!p) return;
+                  var tid = p.id || String(lrow.action_type || "").slice("tasks/".length);
+                  if (!tid) return;
+                  if (p._deleted) {
+                    delete mergedById[tid];
+                    return;
+                  }
+                  if (p.title) {
+                    var normalized = Object.assign({
+                      id: tid,
+                      description: JSON.stringify(p),
+                      created_at: lrow.created_at
+                    }, p);
+                    mergedById[tid] = mapTaskRowToDoc(normalized);
+                  }
+                });
               }
-              var docs = (r.data || []).map(mapTaskRowToDoc);
-              cb({ docs: docs });
+              cb({ docs: Object.keys(mergedById).map(function (k) { return mergedById[k]; }) });
               return;
             }
             if (col === "completions") {
