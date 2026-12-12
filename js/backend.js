@@ -6,6 +6,8 @@
   "use strict";
 
   var cachedFallbackStoreId = "";
+  var collectionListeners = {};
+  var collectionPollTimer = null;
 
   function getClient() {
     return window.supabaseClient || null;
@@ -137,6 +139,49 @@
     };
   }
 
+  function mapTaskRowToDoc(row) {
+    var meta = parseTaskMeta(row.description);
+    var docId = meta.uiId || row.id;
+    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
+    var storeVal = meta.storeCode || row.store || "all";
+    var dueVal = meta.due || row.due_date || "";
+    var dailyVal = meta.daily !== undefined ? !!meta.daily : !!row.daily;
+    var weekdayVal = meta.weekday !== undefined ? Number(meta.weekday) : Number(row.weekday || 0);
+    var monthdayVal = meta.monthday !== undefined ? Number(meta.monthday) : Number(row.monthday || 0);
+    var noteVal = meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : "");
+
+    return {
+      id: docId,
+      data: function () {
+        return {
+          id: docId,
+          kind: kindVal,
+          type: kindVal,
+          category: kindVal,
+          title: row.title || "",
+          name: row.title || "",
+          note: noteVal,
+          description: noteVal,
+          store: storeVal,
+          storeCode: storeVal,
+          stores: storeVal === "all" ? [] : [storeVal],
+          due: dueVal,
+          dueDate: dueVal,
+          dueTime: meta.dueTime || "",
+          priority: meta.priority || "tb",
+          daily: dailyVal,
+          weekday: weekdayVal,
+          monthday: monthdayVal,
+          repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
+          link: meta.link || "",
+          status: row.status || "moi",
+          active: true,
+          createdAt: row.created_at || meta.createdAt || Date.now()
+        };
+      }
+    };
+  }
+
   async function writeTaskLogFallback(sb, fullPath, data) {
     var sidLog = await resolveStoreIdForLog();
     var uidVal = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
@@ -157,6 +202,166 @@
       var rl2 = await sb.from("activity_logs").insert(retryRow);
       if (rl2.error) throw rl2.error;
     }
+  }
+
+  async function fetchCollectionDocs(col) {
+    var sb = getClient();
+    if (!sb) return { docs: [], error: null };
+
+    if (col === "tasks") {
+      var mergedById = {};
+      var r = await sb.from("tasks").select("*");
+      if (!r.error && Array.isArray(r.data)) {
+        r.data.forEach(function (row) {
+          var docObj = mapTaskRowToDoc(row);
+          mergedById[docObj.id] = docObj;
+        });
+      }
+      var rLog = await sb
+        .from("activity_logs")
+        .select("action_type, details, created_at")
+        .like("action_type", "tasks/%")
+        .order("created_at", { ascending: true });
+      if (!rLog.error && Array.isArray(rLog.data)) {
+        rLog.data.forEach(function (lrow) {
+          var p = parseDetails(lrow.details);
+          if (!p) return;
+          var tid = p.id || String(lrow.action_type || "").slice("tasks/".length);
+          if (!tid) return;
+          if (p._deleted) {
+            delete mergedById[tid];
+            return;
+          }
+          if (p.title) {
+            var norm = normalizeTaskData(p, tid, lrow.created_at);
+            mergedById[norm.id] = {
+              id: norm.id,
+              data: function () { return norm; }
+            };
+          }
+        });
+      }
+      return { docs: Object.keys(mergedById).map(function (k) { return mergedById[k]; }), error: r.error || null };
+    }
+
+    if (col === "completions") {
+      var rc = await sb.from("task_results").select("*");
+      if (rc.error) return { docs: [], error: rc.error };
+      var cdocs = (rc.data || []).map(function (row) {
+        var meta = {};
+        try { meta = JSON.parse(row.result_note || "{}"); } catch (e) {}
+        return {
+          id: String(row.id),
+          data: function () {
+            return {
+              taskId: meta.uiTaskId || row.task_id,
+              store: meta.storeCode || "",
+              key: meta.key || "x",
+              at: meta.at || row.completed_at || 1
+            };
+          }
+        };
+      });
+      return { docs: cdocs, error: null };
+    }
+
+    if (col === "report") {
+      var rl = await sb
+        .from("activity_logs")
+        .select("action_type, details, created_at")
+        .like("action_type", "report/%")
+        .order("created_at", { ascending: true });
+      if (rl.error || !rl.data) return { docs: [], error: rl.error || null };
+      var latestByPath = {};
+      rl.data.forEach(function (row) {
+        var act = String(row.action_type || "");
+        if (!act.startsWith("report/")) return;
+        var docId = act.slice("report/".length);
+        var parsed = parseDetails(row.details);
+        if (parsed) {
+          latestByPath[docId] = parsed;
+        }
+      });
+      var rdocs = Object.keys(latestByPath).map(function (docId) {
+        var payload = latestByPath[docId];
+        return {
+          id: docId,
+          data: function () { return payload; }
+        };
+      });
+      return { docs: rdocs, error: null };
+    }
+
+    if (col === "perms") {
+      var rp = await sb.from("profiles").select("id, full_name, role, store_id, stores(store_code)");
+      if (rp.error) return { docs: [], error: rp.error };
+      var pdocs = (rp.data || []).filter(function (p) {
+        return String(p.role || "").toUpperCase() !== "ASM";
+      }).map(function (p) {
+        var sc = (p.stores && p.stores.store_code) || p.store_id || "";
+        return {
+          id: p.id,
+          data: function () {
+            return {
+              uid: p.id,
+              stores: sc ? [String(sc)] : [],
+              tabs: ["tong-quan", "cua-hang", "nhan-vien", "cong-viec"],
+              complete: true,
+              note: p.full_name || ""
+            };
+          }
+        };
+      });
+      return { docs: pdocs, error: null };
+    }
+
+    return { docs: [], error: null };
+  }
+
+  function hasAnyListeners() {
+    return Object.keys(collectionListeners).some(function (col) {
+      return collectionListeners[col] && collectionListeners[col].length > 0;
+    });
+  }
+
+  async function notifyCollection(col) {
+    var list = collectionListeners[col];
+    if (!list || !list.length) return;
+    try {
+      var snap = await fetchCollectionDocs(col);
+      if (!snap.docs.length && snap.error) {
+        list.forEach(function (entry) {
+          if (entry.errCb) entry.errCb(snap.error);
+          else entry.cb({ docs: [] });
+        });
+        return;
+      }
+      list.forEach(function (entry) {
+        try { entry.cb({ docs: snap.docs }); } catch (e) {}
+      });
+    } catch (e) {
+      list.forEach(function (entry) {
+        if (entry.errCb) entry.errCb(e);
+      });
+    }
+  }
+
+  async function notifyAllCollections() {
+    var cols = Object.keys(collectionListeners);
+    for (var i = 0; i < cols.length; i++) {
+      if (collectionListeners[cols[i]] && collectionListeners[cols[i]].length) {
+        await notifyCollection(cols[i]);
+      }
+    }
+  }
+
+  function ensureGlobalPolling() {
+    if (collectionPollTimer) return;
+    collectionPollTimer = setInterval(function () {
+      if (!hasAnyListeners()) return;
+      if (document.visibilityState === "hidden") return;
+      notifyAllCollections();
+    }, 2500);
   }
 
   function createUserNs() {
@@ -214,6 +419,7 @@
           var payload = Object.assign({ id: docId }, data);
           var r = await sb.from("profiles").upsert(payload, { onConflict: "id" });
           if (r.error) throw r.error;
+          await notifyCollection("perms");
           return;
         }
         if (col === "tasks") {
@@ -258,6 +464,7 @@
             var rt2 = await sb.from("tasks").upsert(minimalRow, { onConflict: "id" });
             if (rt2.error) {
               await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
+              await notifyCollection("tasks");
               return;
             }
           }
@@ -265,6 +472,7 @@
           try {
             await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
           } catch (e) {}
+          await notifyCollection("tasks");
           return;
         }
         if (col === "completions") {
@@ -285,6 +493,7 @@
           if (rc.error) {
             await writeTaskLogFallback(sb, fullPath, data);
           }
+          await notifyCollection("completions");
           return;
         }
         var sidLog = await resolveStoreIdForLog();
@@ -306,6 +515,9 @@
           var rl2 = await sb.from("activity_logs").insert(retryRow);
           if (rl2.error) throw rl2.error;
         }
+        if (col === "report") {
+          await notifyCollection("report");
+        }
       },
       update: async function (data) {
         return this.set(data);
@@ -322,12 +534,14 @@
           try {
             await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
           } catch (e2) {}
+          await notifyCollection("tasks");
         }
       },
       onSnapshot: function (cb) {
         var sb = getClient();
         if (!sb) return function () {};
-        (async function () {
+        var cancelled = false;
+        async function runLoad() {
           try {
             if (col === "report") {
               var res = await sb
@@ -336,7 +550,7 @@
                 .eq("action_type", fullPath)
                 .order("created_at", { ascending: false })
                 .limit(1);
-              if (!res.error && res.data && res.data.length) {
+              if (!cancelled && !res.error && res.data && res.data.length) {
                 var parsed = parseDetails(res.data[0].details);
                 if (parsed) {
                   cb({ exists: true, data: function () { return parsed; } });
@@ -345,51 +559,15 @@
               }
             }
           } catch (e) {}
-          cb({ exists: false, data: function () { return null; } });
-        })();
-        return function () {};
-      }
-    };
-  }
-
-  function mapTaskRowToDoc(row) {
-    var meta = parseTaskMeta(row.description);
-    var docId = meta.uiId || row.id;
-    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
-    var storeVal = meta.storeCode || row.store || "all";
-    var dueVal = meta.due || row.due_date || "";
-    var dailyVal = meta.daily !== undefined ? !!meta.daily : !!row.daily;
-    var weekdayVal = meta.weekday !== undefined ? Number(meta.weekday) : Number(row.weekday || 0);
-    var monthdayVal = meta.monthday !== undefined ? Number(meta.monthday) : Number(row.monthday || 0);
-    var noteVal = meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : "");
-
-    return {
-      id: docId,
-      data: function () {
-        return {
-          id: docId,
-          kind: kindVal,
-          type: kindVal,
-          category: kindVal,
-          title: row.title || "",
-          name: row.title || "",
-          note: noteVal,
-          description: noteVal,
-          store: storeVal,
-          storeCode: storeVal,
-          stores: storeVal === "all" ? [] : [storeVal],
-          due: dueVal,
-          dueDate: dueVal,
-          dueTime: meta.dueTime || "",
-          priority: meta.priority || "tb",
-          daily: dailyVal,
-          weekday: weekdayVal,
-          monthday: monthdayVal,
-          repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
-          link: meta.link || "",
-          status: row.status || "moi",
-          active: true,
-          createdAt: row.created_at || meta.createdAt || Date.now()
+          if (!cancelled) {
+            cb({ exists: false, data: function () { return null; } });
+          }
+        }
+        runLoad();
+        var timer = setInterval(runLoad, 3000);
+        return function () {
+          cancelled = true;
+          clearInterval(timer);
         };
       }
     };
@@ -406,136 +584,22 @@
           cb({ docs: [] });
           return function () {};
         }
-        (async function () {
-          try {
-            if (col === "tasks") {
-              var mergedById = {};
-              var r = await sb.from("tasks").select("*");
-              if (!r.error && Array.isArray(r.data)) {
-                r.data.forEach(function (row) {
-                  var docObj = mapTaskRowToDoc(row);
-                  mergedById[docObj.id] = docObj;
-                });
-              }
-              var rLog = await sb
-                .from("activity_logs")
-                .select("action_type, details, created_at")
-                .like("action_type", "tasks/%")
-                .order("created_at", { ascending: true });
-              if (!rLog.error && Array.isArray(rLog.data)) {
-                rLog.data.forEach(function (lrow) {
-                  var p = parseDetails(lrow.details);
-                  if (!p) return;
-                  var tid = p.id || String(lrow.action_type || "").slice("tasks/".length);
-                  if (!tid) return;
-                  if (p._deleted) {
-                    delete mergedById[tid];
-                    return;
-                  }
-                  if (p.title) {
-                    var norm = normalizeTaskData(p, tid, lrow.created_at);
-                    mergedById[norm.id] = {
-                      id: norm.id,
-                      data: function () { return norm; }
-                    };
-                  }
-                });
-              }
-              var finalDocs = Object.keys(mergedById).map(function (k) { return mergedById[k]; });
-              if (!finalDocs.length && r.error && errCb) {
-                errCb(r.error);
-                return;
-              }
-              cb({ docs: finalDocs });
-              return;
-            }
-            if (col === "completions") {
-              var rc = await sb.from("task_results").select("*");
-              if (rc.error) {
-                cb({ docs: [] });
-                return;
-              }
-              var cdocs = (rc.data || []).map(function (row) {
-                var meta = {};
-                try { meta = JSON.parse(row.result_note || "{}"); } catch (e) {}
-                return {
-                  id: String(row.id),
-                  data: function () {
-                    return {
-                      taskId: meta.uiTaskId || row.task_id,
-                      store: meta.storeCode || "",
-                      key: meta.key || "x",
-                      at: meta.at || row.completed_at || 1
-                    };
-                  }
-                };
-              });
-              cb({ docs: cdocs });
-              return;
-            }
-            if (col === "report") {
-              var rl = await sb
-                .from("activity_logs")
-                .select("action_type, details, created_at")
-                .like("action_type", "report/%")
-                .order("created_at", { ascending: true });
-              if (rl.error || !rl.data) {
-                cb({ docs: [] });
-                return;
-              }
-              var latestByPath = {};
-              rl.data.forEach(function (row) {
-                var act = String(row.action_type || "");
-                if (!act.startsWith("report/")) return;
-                var docId = act.slice("report/".length);
-                var parsed = parseDetails(row.details);
-                if (parsed) {
-                  latestByPath[docId] = parsed;
-                }
-              });
-              var rdocs = Object.keys(latestByPath).map(function (docId) {
-                var payload = latestByPath[docId];
-                return {
-                  id: docId,
-                  data: function () { return payload; }
-                };
-              });
-              cb({ docs: rdocs });
-              return;
-            }
-            if (col === "perms") {
-              var rp = await sb.from("profiles").select("id, full_name, role, store_id, stores(store_code)");
-              if (rp.error) {
-                cb({ docs: [] });
-                return;
-              }
-              var pdocs = (rp.data || []).filter(function (p) {
-                return String(p.role || "").toUpperCase() !== "ASM";
-              }).map(function (p) {
-                var sc = (p.stores && p.stores.store_code) || p.store_id || "";
-                return {
-                  id: p.id,
-                  data: function () {
-                    return {
-                      uid: p.id,
-                      stores: sc ? [String(sc)] : [],
-                      tabs: ["tong-quan", "cua-hang", "nhan-vien", "cong-viec"],
-                      complete: true,
-                      note: p.full_name || ""
-                    };
-                  }
-                };
-              });
-              cb({ docs: pdocs });
-              return;
-            }
-            cb({ docs: [] });
-          } catch (e) {
-            if (errCb) errCb(e);
-            else cb({ docs: [] });
+        if (!collectionListeners[col]) collectionListeners[col] = [];
+        var entry = { cb: cb, errCb: errCb };
+        collectionListeners[col].push(entry);
+        ensureGlobalPolling();
+        notifyCollection(col);
+
+        return function () {
+          var arr = collectionListeners[col];
+          if (!arr) return;
+          var idx = arr.indexOf(entry);
+          if (idx !== -1) arr.splice(idx, 1);
+          if (!hasAnyListeners() && collectionPollTimer) {
+            clearInterval(collectionPollTimer);
+            collectionPollTimer = null;
           }
-        })();
-        return function () {};
+        };
       }
     };
   }
