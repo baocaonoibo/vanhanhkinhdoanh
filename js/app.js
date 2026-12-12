@@ -132,14 +132,20 @@ function ruleLabel(t){
   var w=wdList(t);
   return w.length?"Mỗi "+w.map(function(x){return WD[x-1];}).join(", ")+" hằng tuần":"Ngày "+mdList(t).join(", ")+" hằng tháng";
 }
-function chipBox(id,label,items){
-  var h='<div class="full chipf"><span class="cl">'+label+'<em> (chọn một hoặc nhiều)</em></span><div class="chips" id="'+id+'">';
-  items.forEach(function(x){h+='<label class="chip"><input type="checkbox" value="'+x[0]+'"><span>'+x[1]+'</span></label>';});
-  return h+'</div></div>';
+function msBox(id,label,items,cls){
+  var h='<div class="mfld"><span class="cl">'+label+'</span><div class="msel" id="'+id+'"><button type="button" class="ms-btn" aria-haspopup="true" aria-expanded="false"><span class="ms-t">Không chọn</span><span class="ms-ar" aria-hidden="true">▾</span></button><div class="ms-pop '+(cls||"")+'" hidden>';
+  items.forEach(function(x){h+='<label class="ms-o"><input type="checkbox" value="'+x[0]+'"><span>'+x[1]+'</span></label>';});
+  return h+'</div></div></div>';
 }
-function wdSelect(){return chipBox("tWd","Thứ (hằng tuần)",WD.map(function(n,i){return [i+1,n];}));}
+function msUpdate(box){
+  if(!box)return;
+  var on=[].slice.call(box.querySelectorAll("input:checked")).map(function(x){return x.nextElementSibling.textContent;});
+  box.querySelector(".ms-t").textContent=on.length?on.join(", "):"Không chọn";
+}
+function msCloseAll(except){[].forEach.call(document.querySelectorAll(".msel"),function(b){if(b===except)return;var pp=b.querySelector(".ms-pop");if(pp&&!pp.hidden){pp.hidden=true;b.querySelector(".ms-btn").setAttribute("aria-expanded","false");}});}
+function wdSelect(){return msBox("tWd","Thứ",WD.map(function(n,i){return [i+1,n];}),"ms-col");}
 function dySelect(){return '<select id="tDy"><option value="">Không chọn</option><option value="1">Hằng ngày</option></select>';}
-function mdSelect(){var a=[];for(var i=1;i<=31;i++)a.push([i,i]);return chipBox("tMd","Ngày trong tháng (hằng tháng)",a);}
+function mdSelect(){var a=[];for(var i=1;i<=31;i++)a.push([i,"Ngày "+i]);return msBox("tMd","Tháng",a,"ms-col ms-tall");}
 function isLate(t){
   if(!t||taskDone(t)||!effDue(t))return false;
   var d=new Date();
@@ -340,7 +346,7 @@ function vStores(){
 }
 function fillStores(){
   var f=document.getElementById("tf0").value;
-  var h='<table><thead><tr><th>Cửa hàng</th><th class="r">Thực hiện</th><th class="r">Target</th><th>% target</th><th class="r">Cùng kỳ</th><th class="r">Tăng/giảm</th><th class="r">Bill</th><th class="r">AOV</th><th class="r">Item/bill</th></tr></thead><tbody>';
+  var h='<table class="tsto"><thead><tr><th>Cửa hàng</th><th class="r">Thực hiện</th><th class="r">Target</th><th>% target</th><th class="r">Cùng kỳ</th><th class="r">Tăng/giảm</th><th class="r">Bill</th><th class="r">AOV</th><th class="r">Item/bill</th></tr></thead><tbody>';
   TEAMS.forEach(function(t){ if(f&&f!==t)return;
     var list=teamStores(t).sort(function(a,b){return b.th/b.tg-a.th/a.tg;});
     if(!list.length)return;
@@ -428,7 +434,7 @@ function fillStaff(){
    +kpi("Nhân viên có báo cáo",n0(list.length))+kpi("Doanh số",n0(T.rev))+kpi("Giờ công",n1(T.h))+kpi("DS / giờ công",n0(T.h>0?T.rev/T.h:0))
    +kpi("Số bill",n0(T.bill))+kpi("AOV",n0(T.bill>0?T.rev/T.bill:0))+kpi("Zalo",n0(T.zalo))+'</div>';
   if(!list.length){el.innerHTML=h+'<div class="empty">Không có báo cáo nào khớp bộ lọc.</div>';return;}
-  h+='<div class="tw"><table style="min-width:1040px"><thead><tr><th class="r">#</th>';
+  h+='<div class="tw"><table class="tst" style="min-width:1040px"><thead><tr><th class="r">#</th>';
   STC.forEach(function(c){h+='<th class="sth'+(c[2]?' r':'')+'" data-k="'+c[0]+'"'+(stF.sort===c[0]?' aria-sort="'+(stF.dir>0?"ascending":"descending")+'"':"")+'>'+c[1]+(stF.sort===c[0]?(stF.dir>0?" ▲":" ▼"):"")+'</th>';});
   h+='</tr></thead><tbody>';
   var avgRev=list.length?T.rev/list.length:0,avgRph=T.h>0?T.rev/T.h:0,avgAov=T.bill>0?T.rev/T.bill:0;
@@ -486,10 +492,9 @@ function vTasks(){
     h+='<section class="panel" id="formPanel"><h2>'+(et?"Chỉnh sửa công việc":"Giao việc mới")+'</h2><form class="form'+(sub==="dinh-ki"?" form6":"")+'" id="tf">'
      +'<label class="full">Nội dung<input type="text" id="tTitle" maxlength="140" required placeholder="Ví dụ: Sắp xếp lại khu trưng bày hàng mới"></label>'
      +'<label>Cửa hàng'+storeSel("tStore",false,"all")+'</label>'
-     +(sub==="dinh-ki"?'<label>Ngày (hằng ngày)'+dySelect()+'</label>':'<label>Ngày<input type="date" id="tDue" value="'+addDays(3)+'"></label>')
+     +(sub==="dinh-ki"?'<label>Ngày'+dySelect()+'</label>'+wdSelect()+mdSelect():'<label>Ngày<input type="date" id="tDue" value="'+addDays(3)+'"></label>')
      +'<label>Giờ<input type="time" id="tTime" value="17:00"></label>'
      +'<label>Mức độ<select id="tPri"><option value="tb" selected>Bình thường</option><option value="cao">Ưu tiên cao</option></select></label>'
-     +(sub==="dinh-ki"?wdSelect()+mdSelect():"")
      +'<label class="full">Link công việc<input type="text" id="tLink" maxlength="500" placeholder="Dán link nếu có (bắt đầu bằng http:// hoặc https://)" autocomplete="off"></label>'
      +'<label class="full">Ghi chú<textarea id="tNote" rows="2" maxlength="400" placeholder="Yêu cầu cụ thể, số liệu cần báo lại"></textarea></label>'
      +'<div class="full"><button class="btn" type="submit">'+(et?"Lưu thay đổi":"Giao việc")+'</button>'+(et?' <button class="btn ghost" type="button" data-act="cancel-edit">Hủy</button>':"")+'</div></form></section>';
@@ -684,7 +689,7 @@ async function addTask(e){
   if(sub==="dinh-ki"){
     function pick(id){return [].slice.call(document.querySelectorAll("#"+id+" input:checked")).map(function(x){return +x.value;});}
     dy=document.getElementById("tDy").value;wd=pick("tWd");md=pick("tMd");
-    if((dy?1:0)+(wd.length?1:0)+(md.length?1:0)!==1){toast("Chọn một trong ba: Hằng ngày, Thứ (hằng tuần) hoặc Ngày trong tháng (hằng tháng).");return;}
+    if((dy?1:0)+(wd.length?1:0)+(md.length?1:0)!==1){toast("Chọn một trong ba: Ngày (hằng ngày), Thứ (hằng tuần) hoặc Tháng (hằng tháng).");return;}
   }else{
     due=document.getElementById("tDue").value;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(due)){toast("Chọn ngày trong bảng lịch.");return;}
@@ -714,7 +719,7 @@ function fillForm(){
   var et=tasks.filter(function(x){return x.id===editId;})[0]; if(!et)return;
   function set(id,v){var e=document.getElementById(id);if(e)e.value=v;}
   set("tTitle",et.title||"");set("tStore",et.store||"all");set("tPri",et.priority||"tb");set("tNote",et.note||"");set("tLink",et.link||"");set("tTime",et.dueTime||"");
-  if(sub==="dinh-ki"){set("tDy",et.daily?"1":"");var w0=wdList(et),m0=mdList(et);[].forEach.call(document.querySelectorAll("#tWd input"),function(x){x.checked=w0.indexOf(+x.value)>=0;});[].forEach.call(document.querySelectorAll("#tMd input"),function(x){x.checked=m0.indexOf(+x.value)>=0;});}
+  if(sub==="dinh-ki"){set("tDy",et.daily?"1":"");var w0=wdList(et),m0=mdList(et);[].forEach.call(document.querySelectorAll("#tWd input"),function(x){x.checked=w0.indexOf(+x.value)>=0;});[].forEach.call(document.querySelectorAll("#tMd input"),function(x){x.checked=m0.indexOf(+x.value)>=0;});msUpdate(document.getElementById("tWd"));msUpdate(document.getElementById("tMd"));}
   else set("tDue",et.due||"");
 }
 function updateBadge(){
@@ -757,11 +762,18 @@ document.getElementById("main").addEventListener("input",function(e){
   if(e.target.id==="pQ"){clearTimeout(pSearchT);pSearchT=setTimeout(permSearch,250);return;}
 });
 document.getElementById("main").addEventListener("change",function(e){
+  var msx=e.target.closest&&e.target.closest(".msel");if(msx){msUpdate(msx);return;}
   var pe=e.target.closest&&e.target.closest(".pe");
   if(pe&&canEdit){savePerm(pe.dataset.pid,collectPerm(pe));return;}
   if(e.target.classList&&e.target.classList.contains("csel")){doStore=e.target.value;ls("do",doStore);fillTasks();}
 });
 document.getElementById("main").addEventListener("focusin",function(e){if(e.target.id==="pQ"&&!e.target.value)permSearch();});
+document.addEventListener("click",function(e){
+  var mb=e.target.closest&&e.target.closest(".ms-btn");
+  if(mb){var box=mb.parentNode,pop=box.querySelector(".ms-pop"),open=pop.hidden;msCloseAll(box);pop.hidden=!open;mb.setAttribute("aria-expanded",String(open));return;}
+  if(!(e.target.closest&&e.target.closest(".msel")))msCloseAll();
+});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")msCloseAll();});
 document.getElementById("main").addEventListener("click",function(e){
   var b=e.target.closest("button[data-act]"); if(!b)return;
   var act=b.dataset.act,id=b.dataset.id;
