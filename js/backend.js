@@ -5,6 +5,8 @@
 (function () {
   "use strict";
 
+  var cachedFallbackStoreId = "";
+
   function getClient() {
     return window.supabaseClient || null;
   }
@@ -25,6 +27,22 @@
     if (p.store_code) return String(p.store_code).trim();
     if (p.store_id) return String(p.store_id).trim();
     return "";
+  }
+
+  async function resolveStoreIdForLog() {
+    var p = getAuth().profile;
+    if (p && p.store_id) return p.store_id;
+    if (cachedFallbackStoreId) return cachedFallbackStoreId;
+    var sb = getClient();
+    if (!sb) return null;
+    try {
+      var r = await sb.from("stores").select("id").limit(1);
+      if (!r.error && r.data && r.data.length && r.data[0].id) {
+        cachedFallbackStoreId = r.data[0].id;
+        return cachedFallbackStoreId;
+      }
+    } catch (e) {}
+    return null;
   }
 
   function createUserNs() {
@@ -85,11 +103,12 @@
           return;
         }
         if (col === "tasks") {
+          var sidTask = await resolveStoreIdForLog();
           var tRow = {
             id: data.id || docId,
             title: data.title || "",
             description: data.note || data.description || "",
-            store_id: null,
+            store_id: sidTask,
             assigned_by: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
             due_date: data.due || null,
             status: data.status || "moi"
@@ -99,9 +118,10 @@
           return;
         }
         if (col === "completions") {
+          var sidComp = await resolveStoreIdForLog();
           var cRow = {
             task_id: data.taskId || null,
-            store_id: null,
+            store_id: sidComp,
             completed_by: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
             result_note: JSON.stringify({ key: data.key || "x", storeCode: data.store || "", at: data.at || new Date().toISOString() })
           };
@@ -109,10 +129,11 @@
           if (rc.error) throw rc.error;
           return;
         }
-        // Cột details trên activity_logs là kiểu jsonb nên truyền trực tiếp object/value
+        // Cột details trên activity_logs là kiểu jsonb và store_id có thể NOT NULL
+        var sidLog = await resolveStoreIdForLog();
         var detailsVal = (data && typeof data === "object") ? data : { value: data };
         var logRow = {
-          store_id: (getAuth().profile && getAuth().profile.store_id) || null,
+          store_id: sidLog,
           user_id: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
           action_type: fullPath,
           details: detailsVal
