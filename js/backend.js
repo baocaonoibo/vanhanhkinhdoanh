@@ -64,7 +64,6 @@
     if (!rawDue) return null;
     var s = String(rawDue).trim();
     if (!s) return null;
-    // Nếu chỉ có ngày YYYY-MM-DD, chuyển thành ISO timestamptz hợp lệ cho cột timestamp with time zone
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
       return s + "T00:00:00.000Z";
     }
@@ -98,6 +97,44 @@
       if (parsed && typeof parsed === "object") return parsed;
     } catch (e) {}
     return { note: String(rawDesc) };
+  }
+
+  function normalizeTaskData(rawObj, fallbackId, createdAtVal) {
+    var obj = rawObj || {};
+    var docId = obj.id || obj.uiId || fallbackId || randomUuid();
+    var dailyVal = obj.daily !== undefined ? !!obj.daily : false;
+    var weekdayVal = obj.weekday !== undefined ? Number(obj.weekday) : 0;
+    var monthdayVal = obj.monthday !== undefined ? Number(obj.monthday) : 0;
+    var isPeriodic = !!(dailyVal || weekdayVal || monthdayVal);
+    var kindVal = obj.kind || (isPeriodic ? "dinh-ky" : "phat-sinh");
+    var storeVal = obj.store || obj.storeCode || "all";
+    var dueVal = obj.due || obj.due_date || "";
+
+    return {
+      id: docId,
+      kind: kindVal,
+      type: kindVal,
+      category: kindVal,
+      title: obj.title || obj.name || "",
+      name: obj.title || obj.name || "",
+      note: obj.note !== undefined ? obj.note : (obj.description || ""),
+      description: obj.note !== undefined ? obj.note : (obj.description || ""),
+      store: storeVal,
+      storeCode: storeVal,
+      stores: storeVal === "all" ? [] : [storeVal],
+      due: dueVal,
+      dueDate: dueVal,
+      dueTime: obj.dueTime || "",
+      priority: obj.priority || "tb",
+      daily: dailyVal,
+      weekday: weekdayVal,
+      monthday: monthdayVal,
+      repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
+      link: obj.link || "",
+      status: obj.status || "moi",
+      active: obj.active !== undefined ? !!obj.active : true,
+      createdAt: obj.createdAt || createdAtVal || Date.now()
+    };
   }
 
   async function writeTaskLogFallback(sb, fullPath, data) {
@@ -199,7 +236,6 @@
             uiId: rawId
           });
 
-          // Chỉ gửi đúng các cột tồn tại trên bảng tasks của anh: id (uuid), title (text), description (text), store_id (uuid), assigned_by (uuid), due_date (timestamptz)
           var tRow = {
             id: taskIdVal,
             title: String(data.title || "").trim() || "Công việc mới",
@@ -320,24 +356,40 @@
     var meta = parseTaskMeta(row.description);
     var docId = meta.uiId || row.id;
     var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
+    var storeVal = meta.storeCode || row.store || "all";
+    var dueVal = meta.due || row.due_date || "";
+    var dailyVal = meta.daily !== undefined ? !!meta.daily : !!row.daily;
+    var weekdayVal = meta.weekday !== undefined ? Number(meta.weekday) : Number(row.weekday || 0);
+    var monthdayVal = meta.monthday !== undefined ? Number(meta.monthday) : Number(row.monthday || 0);
+    var noteVal = meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : "");
+
     return {
       id: docId,
       data: function () {
         return {
           id: docId,
           kind: kindVal,
+          type: kindVal,
+          category: kindVal,
           title: row.title || "",
-          note: meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : ""),
-          store: meta.storeCode || row.store || "all",
-          due: meta.due || row.due_date || "",
+          name: row.title || "",
+          note: noteVal,
+          description: noteVal,
+          store: storeVal,
+          storeCode: storeVal,
+          stores: storeVal === "all" ? [] : [storeVal],
+          due: dueVal,
+          dueDate: dueVal,
           dueTime: meta.dueTime || "",
           priority: meta.priority || "tb",
-          daily: meta.daily !== undefined ? !!meta.daily : !!row.daily,
-          weekday: meta.weekday !== undefined ? Number(meta.weekday) : Number(row.weekday || 0),
-          monthday: meta.monthday !== undefined ? Number(meta.monthday) : Number(row.monthday || 0),
+          daily: dailyVal,
+          weekday: weekdayVal,
+          monthday: monthdayVal,
+          repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
           link: meta.link || "",
           status: row.status || "moi",
-          createdAt: row.created_at || meta.createdAt || 0
+          active: true,
+          createdAt: row.created_at || meta.createdAt || Date.now()
         };
       }
     };
@@ -381,16 +433,20 @@
                     return;
                   }
                   if (p.title) {
-                    var normalized = Object.assign({
-                      id: tid,
-                      description: JSON.stringify(p),
-                      created_at: lrow.created_at
-                    }, p);
-                    mergedById[tid] = mapTaskRowToDoc(normalized);
+                    var norm = normalizeTaskData(p, tid, lrow.created_at);
+                    mergedById[norm.id] = {
+                      id: norm.id,
+                      data: function () { return norm; }
+                    };
                   }
                 });
               }
-              cb({ docs: Object.keys(mergedById).map(function (k) { return mergedById[k]; }) });
+              var finalDocs = Object.keys(mergedById).map(function (k) { return mergedById[k]; });
+              if (!finalDocs.length && r.error && errCb) {
+                errCb(r.error);
+                return;
+              }
+              cb({ docs: finalDocs });
               return;
             }
             if (col === "completions") {
