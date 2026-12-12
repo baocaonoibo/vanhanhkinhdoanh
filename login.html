@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Đăng nhập · Điều hành khu vực</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/login.css">
+</head>
+<body>
+<main class="lg">
+  <div class="card">
+    <h1>Điều hành khu vực</h1>
+    <p class="hint">Đăng nhập để xem chỉ số và công việc của khu vực.</p>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="err">
+      </div>
+      <div class="field">
+        <label for="password">Mật khẩu</label>
+        <div class="pw">
+          <input id="password" name="password" type="password" autocomplete="current-password" aria-describedby="err">
+          <button type="button" id="pwToggle" class="eye" aria-pressed="false" aria-controls="password" aria-label="Hiện mật khẩu" title="Hiện mật khẩu">
+            <svg id="eyeOn" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="eyeOff" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19.5c-6.7 0-10.5-7.5-10.5-7.5a19 19 0 0 1 4.6-5.4M9.9 4.7A10 10 0 0 1 12 4.5c6.7 0 10.5 7.5 10.5 7.5a19 19 0 0 1-2.8 3.7M1 1l22 22"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="remember"> <span>Ghi nhớ</span></label>
+        <button type="button" id="forgotLink" class="lnk">Quên mật khẩu?</button>
+      </div>
+
+      <div id="err" class="msg err" role="alert" aria-live="assertive" hidden></div>
+      <button type="submit" id="submit" class="btn">Đăng nhập</button>
+    </form>
+
+    <form id="forgotForm" novalidate hidden>
+      <h2>Quên mật khẩu</h2>
+      <p class="hint">Nhập tên đăng nhập. Yêu cầu đặt lại mật khẩu sẽ được gửi đi theo cách quản trị viên đã cấu hình.</p>
+      <div class="field">
+        <label for="fUser">Tên đăng nhập</label>
+        <input id="fUser" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div id="fMsg" class="msg" role="status" aria-live="polite" hidden></div>
+      <button type="submit" id="fSubmit" class="btn">Gửi yêu cầu</button>
+      <button type="button" id="backLink" class="lnk back">← Quay lại đăng nhập</button>
+    </form>
+  </div>
+</main>
+<script src="js/backend.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
