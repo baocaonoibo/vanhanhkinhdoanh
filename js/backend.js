@@ -129,17 +129,27 @@
           if (rc.error) throw rc.error;
           return;
         }
-        // Cột details trên activity_logs là kiểu jsonb và store_id có thể NOT NULL
+        // Cột details trên activity_logs là jsonb; nếu store_id thất bại do FK/NOT NULL sẽ thử lại với store_id của profile hoặc bỏ store_id nếu cột cho phép
         var sidLog = await resolveStoreIdForLog();
         var detailsVal = (data && typeof data === "object") ? data : { value: data };
-        var logRow = {
-          store_id: sidLog,
-          user_id: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
+        var uidVal = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
+        var baseRow = {
+          user_id: uidVal,
           action_type: fullPath,
           details: detailsVal
         };
-        var rl = await sb.from("activity_logs").insert(logRow);
-        if (rl.error) throw rl.error;
+        if (sidLog) baseRow.store_id = sidLog;
+        var rl = await sb.from("activity_logs").insert(baseRow);
+        if (rl.error) {
+          // Thử lại nếu store_id gây lỗi khóa ngoại hoặc kiểu dữ liệu
+          var retryRow = {
+            user_id: uidVal,
+            action_type: fullPath,
+            details: detailsVal
+          };
+          var rl2 = await sb.from("activity_logs").insert(retryRow);
+          if (rl2.error) throw rl2.error;
+        }
       },
       update: async function (data) {
         return this.set(data);
