@@ -60,6 +60,18 @@
     });
   }
 
+  function parseDetails(raw) {
+    if (!raw) return null;
+    if (typeof raw === "object") return raw;
+    if (typeof raw === "string") {
+      try {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      } catch (e) {}
+    }
+    return null;
+  }
+
   function createUserNs() {
     return {
       id: async function () {
@@ -145,7 +157,6 @@
           if (sidTask) tRow.store_id = sidTask;
           var rt = await sb.from("tasks").upsert(tRow, { onConflict: "id" });
           if (rt.error) {
-            // Dự phòng nếu bảng tasks không có cột assigned_by hoặc due_date hoặc store_id
             var fallbackTask = {
               id: taskIdVal,
               title: data.title || "",
@@ -219,12 +230,7 @@
                 .order("created_at", { ascending: false })
                 .limit(1);
               if (!res.error && res.data && res.data.length) {
-                var raw = res.data[0].details;
-                var parsed = null;
-                if (raw && typeof raw === "object") parsed = raw;
-                else if (typeof raw === "string") {
-                  try { parsed = JSON.parse(raw); } catch (e) {}
-                }
+                var parsed = parseDetails(res.data[0].details);
                 if (parsed) {
                   cb({ exists: true, data: function () { return parsed; } });
                   return;
@@ -316,6 +322,37 @@
                 };
               });
               cb({ docs: cdocs });
+              return;
+            }
+            if (col === "report") {
+              // Đọc toàn bộ bản ghi báo cáo (report/current, report/staff-list, report/staff-YYYY-MM) từ activity_logs
+              var rl = await sb
+                .from("activity_logs")
+                .select("action_type, details, created_at")
+                .like("action_type", "report/%")
+                .order("created_at", { ascending: true });
+              if (rl.error || !rl.data) {
+                cb({ docs: [] });
+                return;
+              }
+              var latestByPath = {};
+              rl.data.forEach(function (row) {
+                var act = String(row.action_type || "");
+                if (!act.startsWith("report/")) return;
+                var docId = act.slice("report/".length);
+                var parsed = parseDetails(row.details);
+                if (parsed) {
+                  latestByPath[docId] = parsed;
+                }
+              });
+              var rdocs = Object.keys(latestByPath).map(function (docId) {
+                var payload = latestByPath[docId];
+                return {
+                  id: docId,
+                  data: function () { return payload; }
+                };
+              });
+              cb({ docs: rdocs });
               return;
             }
             if (col === "perms") {
