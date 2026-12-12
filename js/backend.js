@@ -7,112 +7,6 @@
 
   var cachedFallbackStoreId = "";
 
-  function ensureTaskLinkFieldVisible() {
-    if (typeof document === "undefined" || !document.body) return;
-
-    function enhanceContainer(root) {
-      if (!root || !root.querySelectorAll) return;
-      var inputs = root.querySelectorAll("input, textarea");
-      for (var i = 0; i < inputs.length; i++) {
-        var el = inputs[i];
-        var ph = String(el.getAttribute("placeholder") || "").toLowerCase();
-        var nm = String(el.getAttribute("name") || "").toLowerCase();
-        var idAttr = String(el.id || "").toLowerCase();
-        if (ph.indexOf("link") !== -1 || nm.indexOf("link") !== -1 || idAttr.indexOf("link") !== -1 || el.type === "url") {
-          var wrap = el.closest(".form-group, .field, .input-group, .row, .mb-3, .mb-2, div") || el;
-          wrap.style.display = "";
-          wrap.style.visibility = "visible";
-          el.style.display = "";
-          el.style.visibility = "visible";
-          if (!el.placeholder) {
-            el.placeholder = "https://...";
-          }
-        }
-      }
-
-      var forms = root.querySelectorAll("form, [role='dialog'], .modal, .drawer, .panel, .card");
-      for (var fIdx = 0; fIdx < forms.length; fIdx++) {
-        var box = forms[fIdx];
-        var txt = String(box.textContent || "").toLowerCase();
-        var hasTaskCreateContext =
-          (txt.indexOf("giao việc") !== -1 || txt.indexOf("tạo việc") !== -1 || txt.indexOf("công việc") !== -1) &&
-          (txt.indexOf("tiêu đề") !== -1 || txt.indexOf("hạn") !== -1 || txt.indexOf("cửa hàng") !== -1 || txt.indexOf("mức độ") !== -1);
-        if (!hasTaskCreateContext) continue;
-
-        var alreadyHasLink = false;
-        var existing = box.querySelectorAll("input[type='url'], input[name*='link' i], input[id*='link' i], input[placeholder*='link' i], [data-task-link-row='1']");
-        for (var eIdx = 0; eIdx < existing.length; eIdx++) {
-          var exWrap = existing[eIdx].closest(".form-group, .field, .input-group, .row, .mb-3, .mb-2, div") || existing[eIdx];
-          exWrap.style.display = "";
-          exWrap.style.visibility = "visible";
-          existing[eIdx].style.display = "";
-          existing[eIdx].style.visibility = "visible";
-          alreadyHasLink = true;
-        }
-
-        if (!alreadyHasLink) {
-          var anchorInput = box.querySelector("input[type='date'], input[type='time'], input[type='datetime-local'], input[name*='due' i], input[id*='due' i], textarea");
-          var targetParent = (anchorInput && anchorInput.parentElement) || box;
-          var rowDiv = document.createElement("div");
-          rowDiv.setAttribute("data-task-link-row", "1");
-          rowDiv.style.cssText = "display:flex;flex-direction:column;gap:4px;margin:8px 0;";
-
-          var lbl = document.createElement("label");
-          lbl.textContent = "Link công việc (tùy chọn)";
-          lbl.style.cssText = "font-size:12px;font-weight:600;color:inherit;opacity:0.9;";
-
-          var inp = document.createElement("input");
-          inp.type = "url";
-          inp.name = "task_link";
-          inp.id = "task-link-input";
-          inp.placeholder = "Dán link tài liệu / biểu mẫu / drive...";
-          inp.style.cssText = "width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;background:#fff;color:#0f172a;box-sizing:border-box;";
-
-          rowDiv.appendChild(lbl);
-          rowDiv.appendChild(inp);
-
-          if (anchorInput && anchorInput.parentElement === targetParent && anchorInput.nextSibling) {
-            targetParent.insertBefore(rowDiv, anchorInput.nextSibling);
-          } else {
-            targetParent.appendChild(rowDiv);
-          }
-        }
-      }
-    }
-
-    enhanceContainer(document.body);
-
-    if (!window.__vhkdLinkObserverAttached && typeof MutationObserver !== "undefined") {
-      window.__vhkdLinkObserverAttached = true;
-      var obs = new MutationObserver(function (mutations) {
-        for (var m = 0; m < mutations.length; m++) {
-          var added = mutations[m].addedNodes;
-          for (var n = 0; n < added.length; n++) {
-            var node = added[n];
-            if (node && node.nodeType === 1) {
-              enhanceContainer(node);
-            }
-          }
-        }
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-
-      document.addEventListener("click", function () {
-        setTimeout(function () {
-          enhanceContainer(document.body);
-        }, 50);
-      }, true);
-    }
-  }
-
-  if (typeof document !== "undefined") {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", ensureTaskLinkFieldVisible);
-    } else {
-      ensureTaskLinkFieldVisible();
-    }
-  }
-
   var __taskResultsClientPatched = false;
   function patchTaskResultsFallback(sb) {
     if (!sb || __taskResultsClientPatched || typeof sb.from !== "function") return;
@@ -575,10 +469,7 @@
             daily: !!data.daily,
             weekday: data.weekday || 0,
             monthday: data.monthday || 0,
-            link: (data.link || (function () {
-              var linkEl = typeof document !== "undefined" ? document.querySelector("input[name='task_link'], #task-link-input, input[name*='link' i], input[id*='link' i], input[placeholder*='link' i]") : null;
-              return linkEl ? String(linkEl.value || "").trim() : "";
-            })()) || "",
+            link: data.link || "",
             note: data.note || "",
             uiId: rawId
           });
