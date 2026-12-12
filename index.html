@@ -6,10 +6,112 @@
 <title>Điều hành khu vực</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<style>
+  .auth-gate {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--bg, #f4f5f7);
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--card, #ffffff);
+    border: 1px solid var(--line, #e2e6ec);
+    border-radius: 14px;
+    padding: 28px 24px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  }
+  .auth-card h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .auth-sub {
+    margin: 0 0 20px;
+    font-size: 13px;
+    color: var(--muted, #64748b);
+    line-height: 1.5;
+  }
+  .auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .auth-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid var(--line, #cbd5e1);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    background: #fff;
+    color: inherit;
+  }
+  .auth-field input:focus {
+    outline: 2px solid #0f172a;
+    outline-offset: 1px;
+  }
+  .auth-btn {
+    width: 100%;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .auth-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .auth-err {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #b91c1c;
+    min-height: 18px;
+    line-height: 1.45;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://rynjaqzammaeoscmpccv.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5bmphcXphbW1hZW9zY21wY2N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNTI5MjUsImV4cCI6MjExMjYyODkyNX0.PgsvZQov0OHOfe5pMtA-PGATbJDDp9z7SYo4228iqXA';
+
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.supabaseClient = supabaseClient;
+  window.AUTH_CONTEXT = { session: null, profile: null };
+</script>
 </head>
 <body>
 
-<div class="shell norail" id="shell">
+<div class="auth-gate" id="authGate">
+  <form class="auth-card" id="authForm" autocomplete="on">
+    <h1>Điều hành khu vực</h1>
+    <p class="auth-sub">Đăng nhập bằng tài khoản được cấp để truy cập hệ thống quản lý chuỗi cửa hàng.</p>
+    <label class="auth-field">
+      <span>Email</span>
+      <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="nhap-email@domain.com" required>
+    </label>
+    <label class="auth-field">
+      <span>Mật khẩu</span>
+      <input type="password" id="authPassword" name="password" autocomplete="current-password" placeholder="••••••••" required>
+    </label>
+    <button type="submit" class="auth-btn" id="authSubmit">Đăng nhập</button>
+    <div class="auth-err" id="authErr" role="alert" aria-live="polite"></div>
+  </form>
+</div>
+
+<div class="shell norail" id="shell" hidden>
 <aside class="rail" id="side" aria-label="Điều hướng chính">
   <a href="#tong-quan" id="railHome" data-tip="Điều hành khu vực" aria-label="Điều hành khu vực"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2.6 11.2a1 1 0 0 0 .7 1.8H5v7a1 1 0 0 0 1 1h3.5v-5.5h5V21H18a1 1 0 0 0 1-1v-7h1.7a1 1 0 0 0 .7-1.8L12 3z"/></svg></a>
   <a href="#phan-quyen" id="navPerm" data-tip="Phân quyền" aria-label="Phân quyền" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.2"/><path d="M5.8 19.5c.5-3.1 3-4.9 6.2-4.9s5.7 1.8 6.2 4.9"/><circle cx="4.8" cy="10" r="2"/><path d="M1.6 17.6c.3-1.7 1.4-2.8 3.2-3"/><circle cx="19.2" cy="10" r="2"/><path d="M22.4 17.6c-.3-1.7-1.4-2.8-3.2-3"/></svg></a>
@@ -23,6 +125,7 @@
     <div style="display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;position:relative">
       <button class="btn" id="updBtn" type="button" hidden>Cập nhật số liệu</button>
       <span class="role" id="role" hidden></span>
+      <button class="btn ghost" id="logoutBtn" type="button">Đăng xuất</button>
       <div class="rmenu" id="roleMenu" role="menu" hidden></div>
     </div>
   </header>
@@ -47,7 +150,125 @@
 </div>
 </div>
 <div class="toast" id="toast" hidden></div>
-<script src="js/backend.js"></script>
-<script src="js/app.js"></script>
+
+<script>
+(function () {
+  const authGate = document.getElementById('authGate');
+  const authForm = document.getElementById('authForm');
+  const authEmail = document.getElementById('authEmail');
+  const authPassword = document.getElementById('authPassword');
+  const authSubmit = document.getElementById('authSubmit');
+  const authErr = document.getElementById('authErr');
+  const shell = document.getElementById('shell');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const subEl = document.getElementById('sub');
+  const roleEl = document.getElementById('role');
+
+  let scriptsLoaded = false;
+
+  function loadAppScriptsOnce() {
+    if (scriptsLoaded) {
+      window.dispatchEvent(new CustomEvent('supabase:auth-ready', { detail: window.AUTH_CONTEXT }));
+      return;
+    }
+    scriptsLoaded = true;
+
+    ['js/backend.js', 'js/app.js'].forEach((src) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      document.body.appendChild(s);
+    });
+  }
+
+  function showLogin(message) {
+    window.AUTH_CONTEXT = { session: null, profile: null };
+    shell.hidden = true;
+    authGate.hidden = false;
+    authSubmit.disabled = false;
+    authSubmit.textContent = 'Đăng nhập';
+    authErr.textContent = message || '';
+  }
+
+  async function loadProfileAndEnterApp(session) {
+    const { data: profile, error } = await supabaseClient
+      .from('profiles')
+      .select('id, full_name, email, role, store_id, stores(id, store_code, store_name)')
+      .eq('id', session.user.id)
+      .single();
+
+    if (error || !profile) {
+      await supabaseClient.auth.signOut();
+      showLogin('Tài khoản chưa được gán hồ sơ phân quyền trong hệ thống. Vui lòng liên hệ ASM.');
+      return;
+    }
+
+    window.AUTH_CONTEXT = { session, profile };
+    authErr.textContent = '';
+    authGate.hidden = true;
+    shell.hidden = false;
+
+    const storeLabel = profile.stores?.store_code
+      ? `${profile.stores.store_code} - ${profile.stores.store_name || ''}`.trim()
+      : 'Toàn khu vực (11 cửa hàng)';
+
+    if (subEl && !subEl.textContent) {
+      subEl.textContent = `${profile.full_name || profile.email} • ${storeLabel}`;
+    }
+    if (roleEl) {
+      roleEl.hidden = false;
+      roleEl.textContent = profile.role || '';
+    }
+
+    loadAppScriptsOnce();
+  }
+
+  authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    authErr.textContent = '';
+    authSubmit.disabled = true;
+    authSubmit.textContent = 'Đang đăng nhập...';
+
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error || !data?.session) {
+      authSubmit.disabled = false;
+      authSubmit.textContent = 'Đăng nhập';
+      authErr.textContent = 'Email hoặc mật khẩu không chính xác.';
+      return;
+    }
+
+    await loadProfileAndEnterApp(data.session);
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    await supabaseClient.auth.signOut();
+    showLogin('');
+  });
+
+  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+    if (!session) {
+      showLogin('');
+    } else if (!window.AUTH_CONTEXT?.profile || window.AUTH_CONTEXT.session?.user?.id !== session.user.id) {
+      await loadProfileAndEnterApp(session);
+    }
+  });
+
+  (async function initAuth() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session) {
+      await loadProfileAndEnterApp(session);
+    } else {
+      showLogin('');
+    }
+  })();
+})();
+</script>
 </body>
 </html>
