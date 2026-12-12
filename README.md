@@ -94,3 +94,8 @@ Có: tên đăng nhập, mật khẩu, nút hiện/ẩn mật khẩu, ô "Ghi nh
 ## Chế độ xem ASM trên GitHub Pages
 
 Khi chạy trên GitHub Pages (không có môi trường Claude và chưa kết nối backend), trang tự mở giao diện ASM để xem trước các mục điều hành. Đây chỉ là chế độ xem giao diện: đăng nhập, phân quyền thật, cập nhật Excel, dữ liệu nhân viên và dữ liệu công việc vẫn cần kết nối backend dùng chung. Nút cập nhật số liệu được ẩn khi chưa có backend để tránh thao tác không lưu được.
+
+## Nhập công việc từ Claude (làm một lần)
+File `data/claude-tasks.json` chứa 15 công việc và 24 lượt hoàn thành đã tạo trên Claude (xuất 13/12/2026).
+Đăng nhập bằng tài khoản ASM, bấm **Cập nhật số liệu**, kéo xuống mục **Nhập công việc từ Claude**, bấm 2 lần (lần 2 để xác nhận).
+Việc nào đã có trong hệ thống sẽ được bỏ qua nên bấm lại không bị trùng. Sau khi nhập xong có thể xóa thư mục `data`.

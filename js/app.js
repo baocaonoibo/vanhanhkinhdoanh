@@ -126,6 +126,21 @@ function refreshTasks(){
   else if(tab==="tong-quan")render();
 }
 function notYet(t){return isRule(t)&&!t.daily&&occDate(t)>dstr(new Date());}
+function storeChips(t){
+  var tg=targets(t).filter(inScope),k=compKey(t),d=effDue(t),now=new Date(),over=!!d&&(d+"T"+(t.dueTime||"23:59"))<(dstr(now)+"T"+pad(now.getHours())+":"+pad(now.getMinutes()));
+  var byId={};STORES.forEach(function(x){byId[x.id]=x;});
+  var sel=(t.store==="all")?(doStore||myStore):t.store;
+  var h='<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
+  tg.slice().sort(function(a,b){return +a-+b;}).forEach(function(sid){
+    var done=isDoneAt(t,sid,k),lt=done&&doneLateAt(t,sid,k),c,mk,txt;
+    if(done){c=lt?"lt":"ok";mk=lt?"✓ trễ":"✓";txt=lt?"Hoàn thành trễ":"Đã hoàn thành";}
+    else if(over){c="no";mk="✕";txt="Chưa hoàn thành, đã quá hạn";}
+    else{c="wt";mk="–";txt="Chưa hoàn thành, chưa tới hạn";}
+    var nm=byId[sid]?byId[sid].n:"";
+    h+='<button type="button" class="'+c+(sid===sel?" on":"")+'" data-act="pickstore" data-store="'+esc(sid)+'" data-id="'+esc(t.id)+'" title="'+esc(sid+" - "+nm+": "+txt)+'" aria-label="'+esc(sid+": "+txt)+'">'+esc(sid)+" "+mk+'</button>';
+  });
+  return h+'</div>';
+}
 function ruleLabel(t){
   if(!isRule(t))return "";
   if(t.daily)return "Hằng ngày";
@@ -503,7 +518,7 @@ function vTasks(){
    +'<select id="tfd" aria-label="Chọn công việc theo ngày"><option value="today" selected>Công việc hôm nay</option><option value="all">Tất cả công việc</option></select>'
    +storeSel("tfs",true,myStore)
    +'<select id="tfst"><option value="">Mọi trạng thái</option><option value="open" selected>Chưa xong</option><option value="late">Đã trễ</option><option value="xong">Hoàn thành</option></select>'
-   +'</div><div id="taskList"></div></section>';
+   +'</div>'+'<div id="taskList"></div></section>';
   return h;
 }
 function fillTasks(){
@@ -531,9 +546,10 @@ function fillTasks(){
      +(late?'<span class="pill bad">Quá hạn</span>':(lateDoneCount(t)?'<span class="pill warn">Hoàn thành trễ'+(targets(t).length>1?' ('+lateDoneCount(t)+')':'')+'</span>':""))+'</span></div>'
      +'<div class="meta"><span>'+esc(t.store==="all"?"Toàn bộ cửa hàng":(s?s.n+" · Team "+s.t:""))+'</span><span>Hạn <span class="num">'+(t.dueTime?esc(t.dueTime)+" ":"")+fdate(effDue(t))+'</span></span>'+(ruleLabel(t)?'<span class="pill mute">'+esc(ruleLabel(t))+'</span>':"")+'</div>'
      +(t.note?'<div class="note">'+esc(t.note)+'</div>':"")
+     +(canEdit?storeChips(t):"")
      +linkBox(t);
     var pfS=(sel&&sel!=="__all")?sel:"",pfV=pfS?proofOf(t,pfS):"",pfU=safeUrl(pfV);
-    if(canDo())h+='<div class="pf"><input type="text" class="pfin" id="pf_'+esc(t.id)+'" data-s="'+esc(sel||"")+'" data-sv="'+esc(pfV)+'" aria-label="Link nghiệm thu (nếu có)" placeholder="Link nghiệm thu (nếu có)" maxlength="500" autocomplete="off" value="'+esc(pfV)+'"><button class="btn ghost" data-act="savepf" data-id="'+esc(t.id)+'">Lưu link</button>'+(pfU?'<a class="lkopen" href="'+esc(pfU)+'" target="_blank" rel="noopener noreferrer">Mở link nghiệm thu</a>':"")+'</div>';
+    if(canDo())h+='<div class="pf"><input type="text" class="pfin" id="pf_'+esc(t.id)+'" data-s="'+esc(sel||"")+'" data-sv="'+esc(pfV)+'" aria-label="Link nghiệm thu (nếu có)" placeholder="Link nghiệm thu (nếu có)" maxlength="500" autocomplete="off" value="'+esc(pfV)+'">'+(pfU?'<a class="lkopen" href="'+esc(pfU)+'" target="_blank" rel="noopener noreferrer">Mở link nghiệm thu</a>':"")+'</div>';
     else if(pfU)h+='<div class="pf"><a class="lkopen" href="'+esc(pfU)+'" target="_blank" rel="noopener noreferrer">Mở link nghiệm thu</a></div>';
     h+='<div class="acts">';
     if(t.store==="all"&&canDo()){
@@ -657,17 +673,17 @@ async function toggleDone(id,store,proof){
     }else await db.doc("completions/"+did).set({taskId:id,store:store,key:key,at:new Date().toISOString(),proof:proof});
   }catch(e){toast("Chưa lưu được. Bạn có thể không có quyền cập nhật.");}
 }
-async function saveProof(id,store,proof){
+async function saveProof(id,store,proof,quiet){
   if(!db)return;
   var t=tasks.filter(function(x){return x.id===id;})[0];if(!t)return;
   proof=(proof||"").trim();
   if(proof&&!safeUrl(proof)){toast("Link nghiệm thu cần bắt đầu bằng http:// hoặc https://");return;}
   if(!canDo()){toast("Bạn chưa được cấp quyền cập nhật.");return;}
   var key=compKey(t),list=store==="__all"?scopeTargets(t):[store];
-  if(!list.length||(store!=="__all"&&!store)){toast("Chọn cửa hàng trước.");return;}
+  if(!list.length||(store!=="__all"&&!store)){if(!quiet)toast("Chọn cửa hàng trước.");return;}
   list=list.filter(function(x){return inScope(x)&&targets(t).indexOf(x)>=0;});
   var done=list.filter(function(x){return isDoneAt(t,x,key);});
-  if(!done.length){toast("Công việc chưa hoàn thành. Bấm Hoàn thành để lưu kèm link nghiệm thu.");return;}
+  if(!done.length){if(!quiet)toast("Công việc chưa hoàn thành. Bấm Hoàn thành để lưu kèm link nghiệm thu.");return;}
   try{
     await Promise.all(done.map(function(x){var m=comps[t.id]&&comps[t.id][x]&&comps[t.id][x][key];
       return db.doc("completions/"+id+"__"+x+"__"+key).set({taskId:id,store:x,key:key,at:(m&&m.at)||new Date().toISOString(),proof:proof});}));
@@ -680,6 +696,44 @@ async function delTask(id){
     [id+"__"+st].concat(Object.keys(cm[st]).map(function(k){return id+"__"+st+"__"+k;})).forEach(function(did){try{var pr=db.doc("completions/"+did).delete();if(pr&&pr.catch)pr.catch(function(){});}catch(e2){}});
   });
   try{await db.doc("tasks/"+id).delete();toast("Đã xóa công việc");}catch(e){toast("Chưa xóa được công việc.");}
+}
+/* ---------- Nhập công việc từ Claude (chỉ ASM, chạy một lần) ---------- */
+function setupImport(){
+  var panel=$("updPanel");if(!panel||document.getElementById("impBox"))return;
+  var box=document.createElement("div");box.id="impBox";box.style.cssText="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)";
+  box.innerHTML='<p class="sub2" style="margin:0 0 8px"><strong>Nhập công việc từ Claude.</strong> Chuyển các công việc và lượt hoàn thành đã tạo trên Claude (file data/claude-tasks.json) vào hệ thống. Việc nào đã có thì bỏ qua, nên bấm lại không bị trùng.</p><div id="impMsg" class="sub2" style="margin:0 0 8px" aria-live="polite"></div><div class="acts"><button class="btn ghost" id="impBtn" type="button">Nhập công việc từ Claude</button></div>';
+  panel.appendChild(box);
+  var armed=null,busy=false,msg=$("impMsg"),btn=$("impBtn");
+  btn.addEventListener("click",async function(){
+    if(busy)return;
+    if(armed){await runImport(armed);return;}
+    try{
+      var r=await fetch("data/claude-tasks.json",{cache:"no-store"});
+      if(!r.ok)throw new Error("http "+r.status);
+      var d=await r.json();
+      var newT=(d.tasks||[]).filter(function(t){return t&&t.id&&!tasks.some(function(x){return x.id===t.id;});});
+      var newC=(d.completions||[]).filter(function(c){return c&&c.taskId&&c.store&&!(comps[c.taskId]&&comps[c.taskId][c.store]&&comps[c.taskId][c.store][c.key]);});
+      if(!newT.length&&!newC.length){msg.textContent="Không có gì để nhập. Tất cả công việc từ Claude đã có trong hệ thống.";return;}
+      armed={t:newT,c:newC};
+      msg.textContent="Sẽ nhập "+newT.length+" công việc và "+newC.length+" lượt hoàn thành. Bấm lần nữa để xác nhận.";
+      btn.textContent="Xác nhận nhập "+newT.length+" việc, "+newC.length+" lượt hoàn thành";
+    }catch(e){msg.textContent="Không đọc được file data/claude-tasks.json. Kiểm tra file đã được tải lên cùng thư mục data.";}
+  });
+  async function runImport(a){
+    busy=true;btn.disabled=true;var ok=0,fail=0,total=a.t.length+a.c.length;
+    function prog(){msg.textContent="Đang nhập "+(ok+fail)+"/"+total+"…";}
+    prog();
+    for(var i=0;i<a.t.length;i++){
+      try{await db.doc("tasks/"+a.t[i].id).set(a.t[i]);ok++;}catch(e){fail++;}prog();
+    }
+    for(var j=0;j<a.c.length;j++){
+      var c=a.c[j];
+      try{await db.doc("completions/"+c.taskId+"__"+c.store+"__"+c.key).set({taskId:c.taskId,store:c.store,key:c.key,at:c.at,proof:c.proof||""});ok++;}catch(e){fail++;}prog();
+    }
+    busy=false;btn.disabled=false;armed=null;btn.textContent="Nhập công việc từ Claude";
+    msg.textContent=fail?("Đã nhập "+ok+"/"+total+". Còn "+fail+" mục chưa nhập được, bấm nhập lại để thử tiếp."):("Đã nhập xong "+ok+" mục.");
+    toast(fail?"Nhập chưa đủ, xem chi tiết trong bảng Cập nhật số liệu.":"Đã nhập công việc từ Claude");
+  }
 }
 async function addTask(e){
   e.preventDefault();
@@ -762,6 +816,7 @@ document.getElementById("main").addEventListener("input",function(e){
   if(e.target.id==="pQ"){clearTimeout(pSearchT);pSearchT=setTimeout(permSearch,250);return;}
 });
 document.getElementById("main").addEventListener("change",function(e){
+  if(e.target.classList&&e.target.classList.contains("pfin")){saveProof(e.target.id.slice(3),e.target.getAttribute("data-s")||"",e.target.value,true);return;}
   var msx=e.target.closest&&e.target.closest(".msel");if(msx){msUpdate(msx);return;}
   var pe=e.target.closest&&e.target.closest(".pe");
   if(pe&&canEdit){savePerm(pe.dataset.pid,collectPerm(pe));return;}
@@ -778,7 +833,7 @@ document.getElementById("main").addEventListener("click",function(e){
   var b=e.target.closest("button[data-act]"); if(!b)return;
   var act=b.dataset.act,id=b.dataset.id;
   if(act==="done"){var cs=b.closest(".acts").querySelector(".csel"),t0=tasks.filter(function(x){return x.id===id;})[0];var pin=document.getElementById("pf_"+id);toggleDone(id,cs?cs.value:(t0?t0.store:""),pin?pin.value:"");}
-  else if(act==="savepf"){var cs2=b.closest(".task").querySelector(".csel"),t1=tasks.filter(function(x){return x.id===id;})[0],pin2=document.getElementById("pf_"+id);saveProof(id,cs2?cs2.value:(t1?t1.store:""),pin2?pin2.value:"");}
+  else if(act==="pickstore"){doStore=b.dataset.store;ls("do",doStore);fillTasks();}
   else if(act==="del"){
     if(b.dataset.armed){delTask(id);}
     else{b.dataset.armed="1";b.textContent="Bấm lại để xóa";setTimeout(function(){if(b.isConnected){delete b.dataset.armed;b.textContent="Xóa";}},3000);}
@@ -975,6 +1030,7 @@ route();
       $("updBtn").hidden=true;
       tasksState="off";permReady=true;route();return;
     }
+    if(canEdit&&realAdmin)setupImport();
     try{db.doc("report/current").onSnapshot(function(s){
       if(s&&s.exists){var d=s.data();if(d&&d.stores&&d.stores.length){applyData(d);if(tab==="tong-quan"||tab==="cua-hang")route();}}
     });}catch(e){}

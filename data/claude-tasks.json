@@ -1,0 +1,432 @@
+{
+ "exportedAt": "2026-12-13T00:30:00+07:00",
+ "tasks": [
+  {
+   "createdAt": "2026-12-11T02:43:51.803Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "18:00",
+   "id": "tmxidtjln",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "Thực hiện vê sinh toàn bộ cửa hàng. Quản lí có trách nhiệm phân công khu vực vệ sinh cho nhân sự, kiểm tra và báo cáo hoàn tất.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Vệ sinh cửa hàng",
+   "updatedAt": "2026-12-11T02:43:51.803Z",
+   "weekday": 2,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T02:47:13.269Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "18:00",
+   "id": "tmxidxv1x",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "Cửa hàng thực hiện:\n- Rà soát toàn bộ tem giá cửa hàng\n- Kiểm tra trưng bày quầy kệ, vách, ụ đảo: bằng mặt, thẳng hàng, gọn gàng, không khoảng trống, theo dải màu - kích thước",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Rà soát trưng bày, tem giá",
+   "updatedAt": "2026-12-11T02:47:13.269Z",
+   "weekday": 4,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T02:49:24.027Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "18:00",
+   "id": "tmxie0ny3",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "QLCH thực hiện kiểm tra tồn kho hàng hóa. Nhắn riêng các mã hàng cho ASM check đặt hàng chuyển về cửa hàng\nChú ý cú pháp nhắn tin: xxxxxx,xxxxxx,xxxxxx,xxxxx (Không có dấu cách và tối đa 20 mã sản phẩm trong 1 tin nhắn)",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Kiểm tra tồn kho hàng hóa cần bổ sung",
+   "updatedAt": "2026-12-11T02:49:24.027Z",
+   "weekday": 1,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T02:55:35.485Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "18:00",
+   "id": "tmxie8mkd",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "QLCH thực hiện cập nhật lịch làm việc tuần mới của mình theo link. Đảm bảo đi làm theo đúng lịch đã đăng kí, nếu thay đổi cần xin phép ASM.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Cập nhật lịch làm việc Tuần của QLCH",
+   "updatedAt": "2026-12-11T02:55:35.485Z",
+   "weekday": 5,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T03:02:55.001Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "18:00",
+   "id": "tmxiei1p5",
+   "kind": "dinh-ki",
+   "monthday": 15,
+   "note": "Cửa hàng thực hiện khai báo hủy hàng lỗi hỏng ( Phượng 18001 tổng hợp cho khu vực)\nB1: Cửa hàng khai báo hủy lên tool, sau đó nhờ KSNB duyệt thành công trên tool\nB2: Cập nhật vào file cho Phượng 18001\nB3: Phượng 18001 kiểm tra chỉnh sửa file (font chữ, cỡ chữ, căn lề dòng, chữ kí,...)\nB4: Gửi ASM check lần 2 để trình kí hủy hàng",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Khai báo Hủy hàng lỗi hỏng",
+   "updatedAt": "2026-12-11T03:02:55.001Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T03:05:59.612Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "12:00",
+   "id": "tmxiem058",
+   "kind": "dinh-ki",
+   "monthday": 3,
+   "note": "QLCH gửi thông báo tiền điện cho ASM làm tạm ứng.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "10092",
+   "title": "10092 gửi thông báo điện cho ASM làm tạm ứng tiền điện",
+   "updatedAt": "2026-12-11T03:05:59.612Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T03:08:21.630Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "12:00",
+   "id": "tmxiep1q6",
+   "kind": "dinh-ki",
+   "monthday": 3,
+   "note": "QLCH thực hiện làm tạm ứng vận hành tháng trước theo link từ ASM.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Làm tạm ứng chi phí vận hành tháng",
+   "updatedAt": "2026-12-11T03:08:21.630Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T03:08:59.487Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "12:00",
+   "id": "tmxiepuxr",
+   "kind": "dinh-ki",
+   "monthday": 20,
+   "note": "QLCH thực hiện làm hoàn ứng chi phí vận hành tháng trước theo link của ASM.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Làm hoàn ứng chi phí vận hành tháng trước",
+   "updatedAt": "2026-12-11T03:08:59.487Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T06:22:19.445Z",
+   "daily": true,
+   "due": "",
+   "dueTime": "20:00",
+   "id": "tmxilmhit",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "- \"Đóng kiện\" xong mới được xem là hoàn tất\n- Hàng lỗi hỏng, cận date đã khai báo vẫn sinh lệnh điều chuyển thông tin cho ASM trước 17h",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Hoàn tất điều chuyển toàn bộ hàng hóa  theo lệnh",
+   "updatedAt": "2026-12-11T06:22:19.445Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T06:27:15.597Z",
+   "daily": true,
+   "due": "",
+   "dueTime": "23:00",
+   "id": "tmxilsu18",
+   "kind": "dinh-ki",
+   "link": "https://docs.google.com/forms/d/1FpcGIQLFKgCAEdcEAdXp74PXe6wDeHFwsk6hqCTQhjI/edit",
+   "monthday": 0,
+   "note": "1. Hoàn tất nộp tiền, kết ca 2 ca làm việc sáng và chiều\n2. Điền kết quả nhân viên vào file đo lường\n3. Hoàn tất 100% công việc Bitrix",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Kiểm tra cuối ca làm việc",
+   "updatedAt": "2026-12-12T01:48:36.156Z",
+   "weekday": 0
+  },
+  {
+   "createdAt": "2026-12-11T06:28:11.025Z",
+   "daily": true,
+   "due": "",
+   "dueTime": "17:00",
+   "id": "tmxilu0sx",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Bật đèn biển hiệu",
+   "updatedAt": "2026-12-11T06:28:11.025Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T06:43:20.045Z",
+   "daily": true,
+   "due": "",
+   "dueTime": "12:00",
+   "id": "tmximdi7h",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "Thực hiện kiểm kê và duyệt kiểm kê",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Kiểm kê ngày",
+   "updatedAt": "2026-12-11T06:43:20.045Z",
+   "weekday": 0,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T07:20:42.104Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "22:00",
+   "id": "tmxinpk6w",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "QLCH phân bổ khu vực kiểm date cho từng nhân viên.  Rà soát kiểm tra lại khi công việc hoàn tất.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Kiểm tra Date của toàn bộ sản phẩm date",
+   "updatedAt": "2026-12-11T07:20:42.104Z",
+   "weekday": 1,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-11T07:22:13.448Z",
+   "daily": false,
+   "due": "",
+   "dueTime": "22:00",
+   "id": "tmxinrio8",
+   "kind": "dinh-ki",
+   "monthday": 0,
+   "note": "QLCH thực hiện kiểm tra hệ thống những TO/SO/PO chưa nhập quá 7 ngày. Liên hệ đầu chuyển để xử lý đi hàng hoặc cần hỗ trợ vấn đề khác liên hệ ASM.",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "Kiểm tra TO/SO/PO chưa nhập quá 7 ngày",
+   "updatedAt": "2026-12-11T07:22:13.448Z",
+   "weekday": 3,
+   "link": ""
+  },
+  {
+   "createdAt": "2026-12-12T17:03:49.256Z",
+   "daily": false,
+   "due": "2026-12-13",
+   "dueTime": "17:00",
+   "id": "tmxknzb48",
+   "kind": "phat-sinh",
+   "link": "https://kenh14.vn/",
+   "monthday": 0,
+   "monthdays": [],
+   "note": "",
+   "priority": "tb",
+   "status": "moi",
+   "store": "all",
+   "title": "abc",
+   "updatedAt": "2026-12-12T17:04:26.035Z",
+   "weekday": 0,
+   "weekdays": []
+  }
+ ],
+ "completions": [
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10022",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10027",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10051",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10056",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.525Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10068",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10089",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10092",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10093",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "10095",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "18001",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxie8mkd",
+   "store": "20001",
+   "key": "2026-12-11",
+   "at": "2026-12-12T01:58:35.526Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxilu0sx",
+   "store": "10022",
+   "key": "2026-12-12",
+   "at": "2026-12-12T16:35:14.323Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmxilu0sx",
+   "store": "10056",
+   "key": "2026-12-12",
+   "at": "2026-12-12T16:41:48.333Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10022",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10027",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10051",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10056",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.953Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10068",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10089",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10092",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10093",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "10095",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "18001",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  },
+  {
+   "taskId": "tmximdi7h",
+   "store": "20001",
+   "key": "2026-12-12",
+   "at": "2026-12-12T06:02:22.954Z",
+   "proof": ""
+  }
+ ]
+}
