@@ -36,7 +36,16 @@ var DEF_TABS=["tong-quan","cua-hang","nhan-vien","cong-viec"],PERMDEF={tabs:DEF_
 var permDocs={},permDefault=null,myUid="",permReady=false,userNs=null,realAdmin=false,viewAs="",modeNames={};
 function myPerm(){if(canEdit)return {tabs:DEF_TABS,stores:"all",complete:true};var id=viewAs==="default"?"":(viewAs||myUid);return (id&&permDocs[id])||permDefault||PERMDEF;}
 function allowedTab(t){if(t==="phan-quyen")return canEdit;var p=myPerm();return (p.tabs||[]).indexOf(t)>=0;}
-function inScope(id){var p=myPerm();return p.stores==="all"||(p.stores||[]).indexOf(String(id))>=0;}
+function inScope(id){
+  if(!realAdmin){
+    var p0=window.AUTH_CONTEXT&&window.AUTH_CONTEXT.profile;
+    var assigned=(p0&&((p0.stores&&p0.stores.store_code)||p0.store_code||p0.store_id))||"";
+    if(assigned)return String(id)===String(assigned);
+    return false;
+  }
+  var p=myPerm();
+  return p.stores==="all"||(p.stores||[]).indexOf(String(id))>=0;
+}
 function canDo(){return myPerm().complete!==false;}
 function firstAllowed(){var a=DEF_TABS.concat(["phan-quyen"]);for(var i=0;i<a.length;i++)if(allowedTab(a[i]))return a[i];return "";}
 var ST={rows:[],emps:{},stores:{},info:null,months:{},list:null,min:"",max:""};
@@ -878,10 +887,20 @@ route();
     userNs=u;
     canEdit=(u?await u.canEdit():false)||false;
     try{myUid=(u?await u.id():"")||"";}catch(e0){}
-    realAdmin=canEdit;
-    /* GitHub Pages preview: when there is no Claude identity/backend, open in ASM view.
-       This only enables the ASM interface; it does not create authentication or storage. */
-    if(!u){canEdit=true;realAdmin=true;viewAs="";}
+    var authProf=(window.AUTH_CONTEXT&&window.AUTH_CONTEXT.profile)||null;
+    var isAsmRole=!!(authProf&&String(authProf.role||"").toUpperCase()==="ASM");
+    if(authProf){
+      realAdmin=isAsmRole;
+      canEdit=isAsmRole;
+      viewAs=isAsmRole?"":"default";
+      if(!isAsmRole){
+        var sc=(authProf.stores&&authProf.stores.store_code)||authProf.store_code||"";
+        if(sc){myStore=String(sc);doStore=String(sc);}
+      }
+    }else{
+      realAdmin=canEdit;
+      if(!u){canEdit=true;realAdmin=true;viewAs="";}
+    }
     var r=document.getElementById("role");
     updRole();
     if(realAdmin){
@@ -892,6 +911,9 @@ route();
       document.getElementById("roleMenu").addEventListener("click",function(e){var b=e.target.closest("button[data-mode]");if(b)setMode(b.dataset.mode);});
       document.addEventListener("click",function(e){if(!e.target.closest("#role")&&!e.target.closest("#roleMenu"))closeRoleMenu();});
       document.addEventListener("keydown",function(e){if(e.key==="Escape")closeRoleMenu();});
+    }else{
+      r.classList.remove("sw");r.removeAttribute("role");r.removeAttribute("tabindex");
+      var rm=document.getElementById("roleMenu");if(rm)rm.hidden=true;
     }
     $("updBtn").hidden=!canEdit;
     db=await claude.use("db");

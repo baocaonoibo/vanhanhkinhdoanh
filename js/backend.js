@@ -1,25 +1,290 @@
 /*
- * Điểm nối với nơi lưu dữ liệu dùng chung (đăng nhập, công việc, số liệu cập nhật).
- *
- * Trên Claude, trang tự được cấp đối tượng window.claude. Khi chạy trên GitHub Pages
- * không có đối tượng này, nên file này chỉ khai báo một bản "rỗng": không có đăng nhập,
- * không có cơ sở dữ liệu. Không có dữ liệu giả nào được tạo ra.
- *
- * Kết quả khi chạy rỗng:
- *  - Tổng quan, Cửa hàng: hiển thị số liệu doanh số đã có sẵn trong js/app.js.
- *  - Công việc: hiện "Cần đăng nhập để xem và cập nhật công việc."
- *  - Nhân viên: hiện "Chưa có số liệu nhân viên."
- *  - Nút "Cập nhật số liệu" và các nút giao việc, sửa, xóa không hiện.
- *
- * Đăng nhập: login.html gọi window.DH_AUTH (xem js/login.js). Chưa khai báo thì màn hình đăng nhập
- * báo "Chưa kết nối máy chủ đăng nhập". Mật khẩu luôn do máy chủ kiểm tra, không viết vào mã nguồn.
- *
- * Muốn các tính năng trên chạy được, thay file này bằng bản nối tới dịch vụ của anh
- * (ví dụ Firebase, Supabase) theo đúng giao diện app.js đang gọi, xem README.md.
+ * Kết nối window.claude.use("user") và window.claude.use("db") tới Supabase
+ * dựa trên phiên đăng nhập đã xác thực trong window.AUTH_CONTEXT & window.supabaseClient.
  */
 (function () {
-  if (window.claude) return;
+  "use strict";
+
+  function getClient() {
+    return window.supabaseClient || null;
+  }
+
+  function getAuth() {
+    return window.AUTH_CONTEXT || { session: null, profile: null };
+  }
+
+  function isAsm() {
+    var p = getAuth().profile;
+    return !!(p && String(p.role || "").toUpperCase() === "ASM");
+  }
+
+  function getAssignedStoreCode() {
+    var p = getAuth().profile;
+    if (!p) return "";
+    if (p.stores && p.stores.store_code) return String(p.stores.store_code).trim();
+    if (p.store_code) return String(p.store_code).trim();
+    if (p.store_id) return String(p.store_id).trim();
+    return "";
+  }
+
+  function createUserNs() {
+    return {
+      id: async function () {
+        var auth = getAuth();
+        return (auth.profile && auth.profile.id) || (auth.session && auth.session.user && auth.session.user.id) || "";
+      },
+      canEdit: async function () {
+        return isAsm();
+      },
+      role: function () {
+        var p = getAuth().profile;
+        return (p && p.role) ? String(p.role).toUpperCase() : "QLCH";
+      },
+      assignedStore: function () {
+        return getAssignedStoreCode();
+      },
+      profiles: async function (ids) {
+        var sb = getClient();
+        if (!sb || !isAsm() || !Array.isArray(ids) || !ids.length) return {};
+        var res = await sb.from("profiles").select("id, full_name, email, role, store_id").in("id", ids);
+        if (res.error || !res.data) return {};
+        var map = {};
+        res.data.forEach(function (r) {
+          map[r.id] = { name: r.full_name || r.email || r.id, role: r.role || "", store_id: r.store_id || "" };
+        });
+        return map;
+      },
+      search: async function (q) {
+        var sb = getClient();
+        if (!sb || !isAsm()) return [];
+        var query = sb.from("profiles").select("id, full_name, email, role");
+        var term = String(q || "").trim();
+        if (term) {
+          query = query.or("full_name.ilike.%" + term + "%,email.ilike.%" + term + "%");
+        }
+        var res = await query.limit(12);
+        if (res.error || !res.data) return [];
+        return res.data.map(function (r) {
+          return { id: r.id, name: (r.full_name || r.email || r.id) + (r.role ? " (" + r.role + ")" : "") };
+        });
+      }
+    };
+  }
+
+  // Ánh xạ đường dẫn logic ("report/current", "perms/default", "tasks", "completions", ...) sang bảng Supabase
+  // Lưu ý: nếu bảng tương ứng chưa tạo trên Supabase, các hàm đọc sẽ trả rỗng an toàn mà không làm sập trang.
+  function tableForCollection(col) {
+    if (col === "tasks") return "tasks";
+    if (col === "completions") return "task_results";
+    if (col === "perms") return "profiles";
+    if (col === "report") return "activity_logs";
+    return col;
+  }
+
+  function createDocRef(col, docId) {
+    var fullPath = col + "/" + docId;
+    return {
+      path: fullPath,
+      set: async function (data) {
+        var sb = getClient();
+        if (!sb) throw new Error("Chưa kết nối Supabase");
+        if (col === "perms") {
+          var payload = Object.assign({ id: docId }, data);
+          var r = await sb.from("profiles").upsert(payload, { onConflict: "id" });
+          if (r.error) throw r.error;
+          return;
+        }
+        if (col === "tasks") {
+          var tRow = {
+            id: data.id || docId,
+            title: data.title || "",
+            description: data.note || data.description || "",
+            store_id: null,
+            assigned_by: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
+            due_date: data.due || null,
+            status: data.status || "moi"
+          };
+          var rt = await sb.from("tasks").upsert(tRow, { onConflict: "id" });
+          if (rt.error) throw rt.error;
+          return;
+        }
+        if (col === "completions") {
+          var cRow = {
+            task_id: data.taskId || null,
+            store_id: null,
+            completed_by: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
+            result_note: JSON.stringify({ key: data.key || "x", storeCode: data.store || "", at: data.at || new Date().toISOString() })
+          };
+          var rc = await sb.from("task_results").insert(cRow);
+          if (rc.error) throw rc.error;
+          return;
+        }
+        var logRow = {
+          store_id: (getAuth().profile && getAuth().profile.store_id) || null,
+          user_id: (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null,
+          action_type: fullPath,
+          details: JSON.stringify(data || {})
+        };
+        var rl = await sb.from("activity_logs").insert(logRow);
+        if (rl.error) throw rl.error;
+      },
+      update: async function (data) {
+        return this.set(data);
+      },
+      delete: async function () {
+        var sb = getClient();
+        if (!sb) throw new Error("Chưa kết nối Supabase");
+        if (col === "tasks") {
+          var r = await sb.from("tasks").delete().eq("id", docId);
+          if (r.error) throw r.error;
+        }
+      },
+      onSnapshot: function (cb) {
+        var sb = getClient();
+        if (!sb) return function () {};
+        (async function () {
+          try {
+            if (col === "report") {
+              var res = await sb
+                .from("activity_logs")
+                .select("details, created_at")
+                .eq("action_type", fullPath)
+                .order("created_at", { ascending: false })
+                .limit(1);
+              if (!res.error && res.data && res.data.length) {
+                var parsed = null;
+                try { parsed = JSON.parse(res.data[0].details); } catch (e) {}
+                if (parsed) {
+                  cb({ exists: true, data: function () { return parsed; } });
+                  return;
+                }
+              }
+            }
+          } catch (e) {}
+          cb({ exists: false, data: function () { return null; } });
+        })();
+        return function () {};
+      }
+    };
+  }
+
+  function createColRef(col) {
+    return {
+      doc: function (docId) {
+        return createDocRef(col, docId);
+      },
+      onSnapshot: function (cb, errCb) {
+        var sb = getClient();
+        if (!sb) {
+          cb({ docs: [] });
+          return function () {};
+        }
+        (async function () {
+          try {
+            if (col === "tasks") {
+              var r = await sb.from("tasks").select("*");
+              if (r.error) {
+                if (errCb) errCb(r.error);
+                else cb({ docs: [] });
+                return;
+              }
+              var docs = (r.data || []).map(function (row) {
+                return {
+                  id: row.id,
+                  data: function () {
+                    return {
+                      id: row.id,
+                      kind: "phat-sinh",
+                      title: row.title || "",
+                      note: row.description || "",
+                      store: "all",
+                      due: row.due_date || "",
+                      status: row.status || "moi",
+                      priority: "tb"
+                    };
+                  }
+                };
+              });
+              cb({ docs: docs });
+              return;
+            }
+            if (col === "completions") {
+              var rc = await sb.from("task_results").select("*");
+              if (rc.error) {
+                cb({ docs: [] });
+                return;
+              }
+              var cdocs = (rc.data || []).map(function (row) {
+                var meta = {};
+                try { meta = JSON.parse(row.result_note || "{}"); } catch (e) {}
+                return {
+                  id: String(row.id),
+                  data: function () {
+                    return {
+                      taskId: row.task_id,
+                      store: meta.storeCode || "",
+                      key: meta.key || "x",
+                      at: meta.at || row.completed_at || 1
+                    };
+                  }
+                };
+              });
+              cb({ docs: cdocs });
+              return;
+            }
+            if (col === "perms") {
+              var rp = await sb.from("profiles").select("id, full_name, role, store_id, stores(store_code)");
+              if (rp.error) {
+                cb({ docs: [] });
+                return;
+              }
+              var pdocs = (rp.data || []).filter(function (p) {
+                return String(p.role || "").toUpperCase() !== "ASM";
+              }).map(function (p) {
+                var sc = (p.stores && p.stores.store_code) || p.store_id || "";
+                return {
+                  id: p.id,
+                  data: function () {
+                    return {
+                      uid: p.id,
+                      stores: sc ? [String(sc)] : [],
+                      tabs: ["tong-quan", "cua-hang", "nhan-vien", "cong-viec"],
+                      complete: true,
+                      note: p.full_name || ""
+                    };
+                  }
+                };
+              });
+              cb({ docs: pdocs });
+              return;
+            }
+            cb({ docs: [] });
+          } catch (e) {
+            if (errCb) errCb(e);
+            else cb({ docs: [] });
+          }
+        })();
+        return function () {};
+      }
+    };
+  }
+
+  var dbAdapter = {
+    doc: function (path) {
+      var parts = String(path || "").split("/");
+      return createDocRef(parts[0], parts.slice(1).join("/"));
+    },
+    collection: function (col) {
+      return createColRef(col);
+    }
+  };
+
   window.claude = {
-    use: async function () { return null; }
+    use: async function (ns) {
+      if (!getClient() || !getAuth().session) return null;
+      if (ns === "user") return createUserNs();
+      if (ns === "db") return dbAdapter;
+      return null;
+    }
   };
 })();
