@@ -366,11 +366,12 @@ function fillStores(){
   var h='<table class="tsto"><thead><tr><th>Cửa hàng</th><th class="r">Thực hiện</th><th class="r">Target</th><th>% target</th><th class="r">Cùng kỳ</th><th class="r">Tăng/giảm</th><th class="r">Bill</th><th class="r">AOV</th><th class="r">Item/bill</th></tr></thead><tbody>';
   TEAMS.forEach(function(t){ if(f&&f!==t)return;
     var list=teamStores(t).sort(function(a,b){return b.th/b.tg-a.th/a.tg;});
-    if(!list.length)return;
-    h+=totalRow("Team "+t,agg(list),"team");
+    var whole=teamAll(t);
+    if(!whole.length)return;
+    h+=totalRow("Team "+t+(list.length<whole.length?" (toàn khu vực)":""),agg(whole),"team");
     list.forEach(function(s){h+=row(s);});
   });
-  if(!f&&myPerm().stores==="all")h+=totalRow("Tổng khu vực",ALL,"sum");
+  if(!f)h+=totalRow("Tổng khu vực",ALL,"sum");
   document.getElementById("storeT").innerHTML=h+'</tbody></table>';
 }
 
