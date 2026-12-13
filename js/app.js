@@ -375,13 +375,13 @@ function fillStores(){
 /* ---------- Nhân viên ---------- */
 function vStaff(){
   if(!ST.rows.length){
-    return '<section class="panel"><h2>Nhân viên bán hàng</h2><div class="empty">'+(tasksState==="loading"?"Đang tải số liệu…":"Chưa có số liệu nhân viên."+(canEdit?" Bấm \"Cập nhật số liệu\" rồi chọn file KẾT QUẢ LÀM VIỆC NGÀY (.xlsx).":""))+'</div></section>';
+    return '<section class="panel"><h2>Nhân viên bán hàng</h2><div class="empty">'+(tasksState==="loading"?"Đang tải số liệu…":"Chưa có số liệu nhân viên."+(canEdit?" Bấm "Cập nhật số liệu" rồi chọn file KẾT QUẢ LÀM VIỆC NGÀY (.xlsx).":""))+'</div></section>';
   }
   var ids={};STORES.forEach(function(x){ids[x.id]=x.n;});Object.keys(ST.stores).forEach(function(k){if(!ids[k])ids[k]=ST.stores[k];});Object.keys(ids).forEach(function(k){if(!inScope(k))delete ids[k];});
   var so='<option value="">Tất cả cửa hàng</option>';
   Object.keys(ids).sort(function(a,b){return +a-+b;}).forEach(function(k){so+='<option value="'+esc(k)+'">'+esc(k+" - "+ids[k])+'</option>';});
   return '<section class="panel"><h2>Nhân viên bán hàng <small>kết quả làm việc theo ngày</small></h2>'
-   +'<div class="filters"><label>Từ ngày<input type="date" id="stFrom" min="'+ST.min+'" max="'+ST.max+'"></label>'
+   +'<div class="filters staff-filters"><label>Từ ngày<input type="date" id="stFrom" min="'+ST.min+'" max="'+ST.max+'"></label>'
    +'<label>Đến ngày<input type="date" id="stTo" min="'+ST.min+'" max="'+ST.max+'"></label>'
    +'<label>Cửa hàng<select id="stStore">'+so+'</select></label>'
    +'<label>Vị trí<select id="stRole"><option value="">Tất cả</option><option value="Nhân viên">Nhân viên</option><option value="Quản lý">Quản lý</option></select></label>'
@@ -535,7 +535,7 @@ function fillTasks(){
     if(fst==="open")return !taskDone(t);
     return !fst||(fst==="xong"&&taskDone(t));
   }).sort(function(a,b){return ((effDue(a)||"9")+(a.dueTime||"23:59")).localeCompare((effDue(b)||"9")+(b.dueTime||"23:59"));});
-  if(!list.length){el.innerHTML='<div class="empty">'+(canEdit?"Không có công việc nào khớp bộ lọc. Chọn \"Tất cả công việc\" để xem toàn bộ.":"Không có công việc nào khớp bộ lọc. Chọn \"Tất cả công việc\" để xem toàn bộ.")+'</div>';return;}
+  if(!list.length){el.innerHTML='<div class="empty">'+(canEdit?"Không có công việc nào khớp bộ lọc. Chọn "Tất cả công việc" để xem toàn bộ.":"Không có công việc nào khớp bộ lọc. Chọn "Tất cả công việc" để xem toàn bộ.")+'</div>';return;}
   var h="";
   list.forEach(function(t){
     var s=byId[t.store],late=isLate(t),tot=targets(t).length,dn=doneCount(t),sel=t.store==="all"?(doStore||myStore):t.store,
@@ -753,9 +753,10 @@ async function addTask(e){
   var et=editId?tasks.filter(function(x){return x.id===editId;})[0]:null;
   if(et){
     var nowIso=new Date().toISOString();
-    var upd={title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd[0]||0,monthday:md[0]||0,weekdays:wd,monthdays:md,dueTime:document.getElementById("tTime").value||"",priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),link:linkV,updatedAt:nowIso};
+    var kindCur=et.kind||kindOf(et);
+    var upd={id:et.id,kind:kindCur,title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd[0]||0,monthday:md[0]||0,weekdays:wd,monthdays:md,dueTime:document.getElementById("tTime").value||"",priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),link:linkV,status:et.status||"moi",createdAt:et.createdAt||nowIso,updatedAt:nowIso};
     var sched=(et.due||"")!==due||!!et.daily!==!!dy||wdList(et).join()!==wd.join()||mdList(et).join()!==md.join()||(et.dueTime||"")!==upd.dueTime;
-    if(sched&&kindOf(et)==="dinh-ki")upd.createdAt=nowIso;
+    if(sched&&kindCur==="dinh-ki")upd.createdAt=nowIso;
     try{await db.doc("tasks/"+et.id).update(upd);editId="";toast("Đã lưu thay đổi");render();}
     catch(err){toast("Chưa lưu được thay đổi. Cần quyền chỉnh sửa trang.");}
     return;
@@ -791,7 +792,7 @@ function render(){
   document.querySelectorAll("#nav a").forEach(function(a){a.setAttribute("aria-current",a.dataset.t===tab?"page":"false");});
   if(tab==="cua-hang")h=vStores(); else if(tab==="nhan-vien")h=vStaff(); else if(tab==="cong-viec")h=vTasks(); else if(tab==="phan-quyen")h=vPerm(); else h=vOverview();
   main.innerHTML=h;
-  var cur=document.querySelector("#nav a[aria-current=\"page\"]");if(cur&&cur.parentNode.scrollWidth>cur.parentNode.clientWidth)cur.parentNode.scrollLeft=cur.offsetLeft;
+  var cur=document.querySelector("#nav a[aria-current="page"]");if(cur&&cur.parentNode.scrollWidth>cur.parentNode.clientWidth)cur.parentNode.scrollLeft=cur.offsetLeft;
   if(tab==="nhan-vien")bindStaff();
   if(tab==="phan-quyen")fillPerm();
   if(tab==="cua-hang"){fillStores();document.getElementById("tf0").addEventListener("change",fillStores);}
