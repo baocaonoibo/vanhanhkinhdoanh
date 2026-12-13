@@ -290,3 +290,8 @@ nav a[data-t="cong-viec"]{padding-right:28px}
 .form input[type=date]::-webkit-datetime-edit,.form input[type=time]::-webkit-datetime-edit{padding:0;font-weight:400}
 .form input[type=date]::-webkit-datetime-edit-fields-wrapper,.form input[type=time]::-webkit-datetime-edit-fields-wrapper{padding:0}
 @media(max-width:760px){.form input[type=date],.form input[type=time]{height:42px;font-size:16px}}
+/* Chữ trong mọi ô chọn, ô nhập: thường, không đậm (không thừa hưởng độ đậm của nhãn) */
+select,input[type=text],input[type=date],input[type=time],input[type=email],input[type=password],textarea{font-weight:400}
+.filters input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:left;font-weight:400}
+.filters input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}
+.filters input[type=date]::-webkit-datetime-edit{padding:0;font-weight:400}

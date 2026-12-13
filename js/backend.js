@@ -154,7 +154,7 @@
     var weekdayVal = obj.weekday !== undefined ? Number(obj.weekday) : 0;
     var monthdayVal = obj.monthday !== undefined ? Number(obj.monthday) : 0;
     var isPeriodic = !!(dailyVal || weekdayVal || monthdayVal);
-    var kindVal = obj.kind || (isPeriodic ? "dinh-ky" : "phat-sinh");
+    var kindVal = obj.kind || (isPeriodic ? "dinh-ki" : "phat-sinh");
     var storeVal = obj.store || obj.storeCode || "all";
     var dueVal = obj.due || obj.due_date || "";
 
@@ -179,7 +179,7 @@
       monthday: monthdayVal,
       weekdays: Array.isArray(obj.weekdays) ? obj.weekdays : [],
       monthdays: Array.isArray(obj.monthdays) ? obj.monthdays : [],
-      repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
+      repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
       link: obj.link || "",
       status: obj.status || "moi",
       active: obj.active !== undefined ? !!obj.active : true,
@@ -190,7 +190,7 @@
   function mapTaskRowToDoc(row) {
     var meta = parseTaskMeta(row.description);
     var docId = meta.uiId || row.id;
-    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
+    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ki" : "phat-sinh");
     var storeVal = meta.storeCode || row.store || "all";
     var dueVal = meta.due || row.due_date || "";
     var dailyVal = meta.daily !== undefined ? !!meta.daily : !!row.daily;
@@ -222,7 +222,7 @@
           monthday: monthdayVal,
           weekdays: Array.isArray(meta.weekdays) ? meta.weekdays : [],
           monthdays: Array.isArray(meta.monthdays) ? meta.monthdays : [],
-          repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
+          repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
           link: meta.link || "",
           status: row.status || "moi",
           active: true,
@@ -550,6 +550,18 @@
         }
       },
       update: async function (data) {
+        if (col === "tasks") {
+          // Gộp với dữ liệu hiện có để không làm mất loại công việc (kind), trạng thái, ngày tạo...
+          try {
+            var cur = await fetchCollectionDocs("tasks");
+            var found = (cur.docs || []).filter(function (d) { return d.id === docId; })[0];
+            if (found) {
+              var old = found.data();
+              data = Object.assign({}, old, data || {});
+              if (old.kind && !(arguments[0] && arguments[0].kind)) data.kind = old.kind;
+            }
+          } catch (e) {}
+        }
         return this.set(data);
       },
       delete: async function () {

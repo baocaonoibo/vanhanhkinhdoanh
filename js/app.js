@@ -755,8 +755,9 @@ async function addTask(e){
     var nowIso=new Date().toISOString();
     var upd={title:title,store:document.getElementById("tStore").value,due:due,daily:!!dy,weekday:wd[0]||0,monthday:md[0]||0,weekdays:wd,monthdays:md,dueTime:document.getElementById("tTime").value||"",priority:document.getElementById("tPri").value,note:document.getElementById("tNote").value.trim(),link:linkV,updatedAt:nowIso};
     var sched=(et.due||"")!==due||!!et.daily!==!!dy||wdList(et).join()!==wd.join()||mdList(et).join()!==md.join()||(et.dueTime||"")!==upd.dueTime;
-    if(sched&&kindOf(et)==="dinh-ki")upd.createdAt=nowIso;
-    try{await db.doc("tasks/"+et.id).update(upd);editId="";toast("Đã lưu thay đổi");render();}
+    if(sched&&kindOf(et)==="dinh-ki"){var d0=new Date();d0.setHours(0,0,0,0);upd.createdAt=d0.toISOString();}
+    var full=Object.assign({},et,upd,{id:et.id,kind:kindOf(et),status:et.status||"moi"});
+    try{await db.doc("tasks/"+et.id).update(full);editId="";toast("Đã lưu thay đổi");render();}
     catch(err){toast("Chưa lưu được thay đổi. Cần quyền chỉnh sửa trang.");}
     return;
   }
