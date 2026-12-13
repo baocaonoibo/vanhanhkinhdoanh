@@ -108,3 +108,10 @@ Nút nổi "Trợ lý AI" gọi Edge Function `ask-assistant` trên Supabase; kh
 2. Mã hàm: `supabase/functions/ask-assistant/index.ts` — dán vào function `ask-assistant` (hoặc `supabase functions deploy ask-assistant`).
 3. Giữ bật "Verify JWT" để chỉ người đã đăng nhập mới dùng được.
 4. Trang gửi kèm số liệu trong phạm vi quyền của người hỏi (cửa hàng, nhân viên, công việc); AI chỉ trả lời từ số liệu đó.
+
+## Quên mật khẩu và đặt mật khẩu mới
+
+- Màn hình đăng nhập → "Quên mật khẩu?" → nhập email → hệ thống gửi thư.
+- Bấm đường dẫn trong thư: trang mở màn hình "Đặt mật khẩu mới" (nhập 2 lần, tối thiểu 8 ký tự), lưu xong quay về đăng nhập.
+- Cần thiết lập trên Supabase: Authentication → URL Configuration → thêm địa chỉ trang GitHub Pages (ví dụ `https://<tên>.github.io/<repo>/`) vào **Redirect URLs** (và đặt **Site URL** đúng địa chỉ đó).
+- Email mặc định của Supabase có giới hạn số thư mỗi giờ; dùng SMTP riêng nếu nhiều người cùng đặt lại.

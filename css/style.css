@@ -58,6 +58,8 @@ nav a[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)
 .panel h2 small{font-weight:500;color:var(--muted);margin-left:6px}
 .cols{display:grid;gap:14px;grid-template-columns:1fr 1fr}
 .cols>*{min-width:0}
+.cols{align-items:stretch}
+.cols>.panel{margin-top:0;height:100%}
 @media(max-width:760px){.cols{grid-template-columns:1fr}}
 .hero{display:grid;gap:18px 28px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
 @media(max-width:760px){.hero{grid-template-columns:1fr}}

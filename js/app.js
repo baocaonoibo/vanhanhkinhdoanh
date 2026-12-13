@@ -287,6 +287,8 @@ function agg(list){
 }
 var ALL=agg(STORES);
 function teamStores(t){return STORES.filter(function(s){return s.t===t&&inScope(s.id);});}
+/* So sánh team ở Tổng quan: toàn khu vực, cả ASM và quản lý cửa hàng đều xem được */
+function teamAll(t){return STORES.filter(function(s){return s.t===t;});}
 function bar(p,c){return '<div class="bar"><div class="t"><i class="'+c+'" style="width:'+Math.min(100,p*100)+'%"></i></div><span class="p num">'+pct(p,0)+'</span></div>';}
 
 /* ---------- Tổng quan ---------- */
@@ -320,9 +322,9 @@ function vOverview(){
    +'<div><div class="lbl">Việc quá hạn</div><div class="v num '+(tasksState==="ready"?(late.length?"dn":"up"):"")+'">'+(tasksState==="ready"?late.length:"–")+'</div></div>'
    +'</div></section>';
   h+='<div class="cols"><section class="panel"><h2>So sánh team</h2>';
-  TEAMS.forEach(function(t){var a=agg(teamStores(t));
+  TEAMS.forEach(function(t){var a=agg(teamAll(t));
     h+='<div class="teamrow"><div class="h"><strong>Team '+t+'</strong><span class="sub2 num">'+money(a.th)+' / '+money(a.tg)+'</span></div>'
-     +bar(a.p,stat(a.p))+'<div class="sub2">So với cùng kỳ <span class="num '+cls(a.yoy)+'">'+spct(a.yoy,1)+'</span> · '+teamStores(t).length+' cửa hàng</div></div>';});
+     +bar(a.p,stat(a.p))+'<div class="sub2">So với cùng kỳ <span class="num '+cls(a.yoy)+'">'+spct(a.yoy,1)+'</span> · '+teamAll(t).length+' cửa hàng</div></div>';});
   h+='</section>';
   var watch=STORES.slice().sort(function(a,b){return a.th/a.tg-b.th/b.tg;}).filter(function(s){return stat(s.th/s.tg)==="bad";}).slice(0,4);
   h+='<section class="panel"><h2>Cần chú ý</h2><ul class="alerts">';

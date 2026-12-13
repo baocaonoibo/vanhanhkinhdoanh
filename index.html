@@ -70,6 +70,7 @@
       </div>
       <button type="submit" class="auth-btn" id="authSubmit">Đăng nhập</button>
       <div class="auth-err" id="authErr" role="alert" aria-live="polite"></div>
+      <div class="auth-ok" id="authOk" aria-live="polite"></div>
     </form>
     <form id="forgotForm" autocomplete="on" novalidate hidden>
       <h1>Quên mật khẩu</h1>
@@ -82,6 +83,27 @@
       <div class="auth-err" id="forgotErr" role="alert" aria-live="polite"></div>
       <div class="auth-ok" id="forgotOk" aria-live="polite"></div>
       <div class="auth-back"><button type="button" class="auth-link" id="backLink">← Quay lại đăng nhập</button></div>
+    </form>
+    <form id="resetForm" autocomplete="off" novalidate hidden>
+      <h1>Đặt mật khẩu mới</h1>
+      <p class="auth-sub">Nhập mật khẩu mới cho tài khoản của bạn. Mật khẩu cần tối thiểu 8 ký tự.</p>
+      <label class="auth-field" for="newPassword">
+        <span>Mật khẩu mới</span>
+        <span class="pw">
+          <input type="password" id="newPassword" autocomplete="new-password" placeholder="Nhập mật khẩu mới">
+          <button type="button" class="pw-toggle" data-for="newPassword" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+        </span>
+      </label>
+      <label class="auth-field" for="newPassword2">
+        <span>Nhập lại mật khẩu mới</span>
+        <span class="pw">
+          <input type="password" id="newPassword2" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới">
+          <button type="button" class="pw-toggle" data-for="newPassword2" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+        </span>
+      </label>
+      <button type="submit" class="auth-btn" id="resetSubmit">Cập nhật mật khẩu</button>
+      <div class="auth-err" id="resetErr" role="alert" aria-live="polite"></div>
+      <div class="auth-back"><button type="button" class="auth-link" id="resetBack">← Quay lại đăng nhập</button></div>
     </form>
   </div>
 </div>
@@ -133,6 +155,12 @@
   const authPassword = document.getElementById('authPassword');
   const authSubmit = document.getElementById('authSubmit');
   const authErr = document.getElementById('authErr');
+  const authOk = document.getElementById('authOk');
+  const resetForm = document.getElementById('resetForm');
+  const newPassword = document.getElementById('newPassword');
+  const newPassword2 = document.getElementById('newPassword2');
+  const resetErr = document.getElementById('resetErr');
+  const resetSubmit = document.getElementById('resetSubmit');
   const shell = document.getElementById('shell');
   const logoutBtn = document.getElementById('logoutBtn');
   const subEl = document.getElementById('sub');
@@ -155,6 +183,9 @@
     });
   }
 
+  let recovery = /type=recovery/.test(location.hash + location.search);
+  let pendingOk = '';
+
   function showLogin(message) {
     window.AUTH_CONTEXT = { session: null, profile: null };
     shell.hidden = true;
@@ -162,10 +193,23 @@
     authSubmit.disabled = false;
     authSubmit.textContent = 'Đăng nhập';
     authErr.textContent = message || '';
-    forgotForm.hidden = true; authForm.hidden = false;
+    authOk.textContent = message ? '' : pendingOk;
+    forgotForm.hidden = true; resetForm.hidden = true; authForm.hidden = false;
+  }
+
+  function showReset() {
+    window.AUTH_CONTEXT = { session: null, profile: null };
+    shell.hidden = true;
+    authGate.hidden = false;
+    authForm.hidden = true; forgotForm.hidden = true; resetForm.hidden = false;
+    resetErr.textContent = '';
+    newPassword.value = ''; newPassword2.value = '';
+    resetSubmit.disabled = false; resetSubmit.textContent = 'Cập nhật mật khẩu';
+    newPassword.focus();
   }
 
   async function loadProfileAndEnterApp(session) {
+    if (recovery) { showReset(); return; }
     const { data: profile, error } = await supabaseClient
       .from('profiles')
       .select('id, full_name, email, role, store_id, stores(id, store_code, store_name)')
@@ -217,7 +261,7 @@
   const savedEmail = store(EMAIL_KEY);
   if (savedEmail) { authEmail.value = savedEmail; authRemember.checked = true; }
 
-  [authEmail, authPassword].forEach((el) => el.addEventListener('input', () => { mark(el, false); authErr.textContent = ''; }));
+  [authEmail, authPassword].forEach((el) => el.addEventListener('input', () => { mark(el, false); authErr.textContent = ''; pendingOk = ''; authOk.textContent = ''; }));
 
   pwToggle.addEventListener('click', () => {
     const show = authPassword.type === 'password';
@@ -298,12 +342,79 @@
     forgotSubmit.disabled = false;
   });
 
+  /* Đặt mật khẩu mới (sau khi bấm đường dẫn trong email quên mật khẩu) */
+  document.querySelectorAll('#resetForm .pw-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById(btn.dataset.for);
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Ẩn' : 'Hiện';
+      btn.setAttribute('aria-pressed', String(show));
+      btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      inp.focus();
+    });
+  });
+  [newPassword, newPassword2].forEach((el) => el.addEventListener('input', () => { mark(el, false); resetErr.textContent = ''; }));
+
+  function resetMessage(error) {
+    const msg = String((error && error.message) || '').toLowerCase();
+    const code = String((error && error.code) || '').toLowerCase();
+    const status = error && error.status;
+    if (code === 'same_password' || msg.includes('different from the old')) return 'Mật khẩu mới phải khác mật khẩu cũ.';
+    if (code === 'weak_password' || msg.includes('weak') || msg.includes('at least')) return 'Mật khẩu quá yếu. Dùng tối thiểu 8 ký tự, nên gồm cả chữ và số.';
+    if (status === 429 || msg.includes('rate limit') || msg.includes('too many')) return 'Bạn đã thử quá nhiều lần. Đợi vài phút rồi thử lại.';
+    if (msg.includes('session') || msg.includes('jwt') || msg.includes('expired') || status === 401 || status === 403) return 'Đường dẫn đặt lại mật khẩu đã hết hạn. Hãy quay lại đăng nhập và chọn "Quên mật khẩu?" để nhận đường dẫn mới.';
+    if (msg.includes('fetch') || msg.includes('network') || status === 0 || status >= 500) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    return 'Chưa cập nhật được mật khẩu. Thử lại hoặc yêu cầu đường dẫn mới.';
+  }
+
+  function leaveRecovery() {
+    recovery = false;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+
+  resetForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    resetErr.textContent = '';
+    mark(newPassword, false); mark(newPassword2, false);
+    const p1 = newPassword.value, p2 = newPassword2.value;
+    if (!p1) { mark(newPassword, true); resetErr.textContent = 'Nhập mật khẩu mới.'; newPassword.focus(); return; }
+    if (p1.length < 8) { mark(newPassword, true); resetErr.textContent = 'Mật khẩu cần tối thiểu 8 ký tự.'; newPassword.focus(); return; }
+    if (!p2) { mark(newPassword2, true); resetErr.textContent = 'Nhập lại mật khẩu mới để xác nhận.'; newPassword2.focus(); return; }
+    if (p1 !== p2) { mark(newPassword2, true); resetErr.textContent = 'Hai mật khẩu chưa khớp nhau.'; newPassword2.focus(); return; }
+    resetSubmit.disabled = true;
+    resetSubmit.textContent = 'Đang cập nhật...';
+    let error = null;
+    try {
+      const res = await supabaseClient.auth.updateUser({ password: p1 });
+      error = res.error;
+    } catch (ex) { error = { message: 'network', status: 0 }; }
+    if (error) {
+      resetSubmit.disabled = false;
+      resetSubmit.textContent = 'Cập nhật mật khẩu';
+      resetErr.textContent = resetMessage(error);
+      return;
+    }
+    pendingOk = 'Đã cập nhật mật khẩu mới. Đăng nhập bằng mật khẩu mới.';
+    leaveRecovery();
+    try { await supabaseClient.auth.signOut(); } catch (ex) {}
+    showLogin('');
+    authPassword.focus();
+  });
+  document.getElementById('resetBack').addEventListener('click', async () => {
+    leaveRecovery();
+    try { await supabaseClient.auth.signOut(); } catch (ex) {}
+    showLogin('');
+  });
+
   logoutBtn.addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
     showLogin('');
   });
 
   supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+    if (_event === 'PASSWORD_RECOVERY') { recovery = true; showReset(); return; }
+    if (recovery) { if (session) showReset(); return; }
     if (!session) {
       showLogin('');
     } else if (!window.AUTH_CONTEXT?.profile || window.AUTH_CONTEXT.session?.user?.id !== session.user.id) {
@@ -312,9 +423,18 @@
   });
 
   (async function initAuth() {
+    const linkExpired = /error_code=(otp_expired|access_denied)|error=access_denied/.test(location.hash + location.search);
     const { data: { session } } = await supabaseClient.auth.getSession();
+    if (linkExpired && !session) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      showLogin('Đường dẫn đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Chọn "Quên mật khẩu?" để nhận đường dẫn mới.');
+      return;
+    }
     if (session) {
       await loadProfileAndEnterApp(session);
+    } else if (recovery) {
+      leaveRecovery();
+      showLogin('Đường dẫn đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Chọn "Quên mật khẩu?" để nhận đường dẫn mới.');
     } else {
       showLogin('');
     }
