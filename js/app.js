@@ -1067,4 +1067,132 @@ route();
     route();
   }catch(e){tasksState="off";permReady=true;route();}
 })();
+/* ===== Trợ lý AI (nút nổi + khung chat) ===== */
+(function(){
+  var hist=[],busy=false,built=false,fab,panel,msgs,inp,sendB;
+  function fm(n){return Math.round(n).toLocaleString("vi-VN");}
+  function buildContext(){
+    var L=[],now=new Date();
+    L.push("Khu vực: "+AREA+" | "+MONTH+" | số liệu đến ngày "+ASOF+" | hôm nay "+dstr(now)+" "+("0"+now.getHours()).slice(-2)+":"+("0"+now.getMinutes()).slice(-2));
+    L.push("Người hỏi: "+(canEdit?"ASM (xem toàn khu vực)":"Quản lý cửa hàng (chỉ xem cửa hàng được phân quyền)"));
+    L.push("\nCỬA HÀNG (mã | tên | team | DS thực hiện tháng | target | %HT target | DS cùng kỳ | %so cùng kỳ | AOV kỳ trước→kỳ này | bill kỳ trước→kỳ này | item/bill kỳ trước→kỳ này | D-1 thực hiện/target | %HT D-1):");
+    var tt={}, ta={th:0,tg:0,cy:0};
+    STORES.forEach(function(s){
+      if(!inScope(s.id))return;
+      var d=D1[s.id]||[0,0];
+      L.push(s.id+" | "+s.n+" | "+s.t+" | "+fm(s.th)+" | "+fm(s.tg)+" | "+(s.tg?(s.th/s.tg*100).toFixed(1):"0")+"% | "+fm(s.cy)+" | "+(s.cy?(s.th/s.cy*100-100).toFixed(1):"0")+"% | "+fm(s.a0)+"→"+fm(s.a1)+" | "+s.b0+"→"+s.b1+" | "+s.i0+"→"+s.i1+" | "+fm(d[0])+"/"+fm(d[1])+" | "+(d[1]?(d[0]/d[1]*100).toFixed(1):"0")+"%");
+      var x=tt[s.t]||(tt[s.t]={th:0,tg:0,cy:0,n:0});x.th+=s.th;x.tg+=s.tg;x.cy+=s.cy;x.n++;ta.th+=s.th;ta.tg+=s.tg;ta.cy+=s.cy;
+    });
+    Object.keys(tt).forEach(function(k){var x=tt[k];L.push("TEAM "+k+" ("+x.n+" CH): thực hiện "+fm(x.th)+", target "+fm(x.tg)+", %HT "+(x.tg?(x.th/x.tg*100).toFixed(1):"0")+"%, cùng kỳ "+fm(x.cy)+", %so cùng kỳ "+(x.cy?(x.th/x.cy*100-100).toFixed(1):"0")+"%");});
+    L.push("TỔNG KHU VỰC: thực hiện "+fm(ta.th)+", target "+fm(ta.tg)+", %HT "+(ta.tg?(ta.th/ta.tg*100).toFixed(1):"0")+"%, cùng kỳ "+fm(ta.cy)+", %so cùng kỳ "+(ta.cy?(ta.th/ta.cy*100-100).toFixed(1):"0")+"%");
+    try{
+      var st=calcStats();
+      L.push("\nTHỐNG KÊ CÔNG VIỆC (theo bộ lọc đang chọn trên màn hình Thống kê): tổng "+st.all.tot+", hoàn thành "+st.all.done+", đã trễ "+st.all.late+" (gồm "+st.all.dl+" việc làm xong nhưng trễ)");
+      st.list.forEach(function(r){L.push(r.id+" "+r.n+": tổng "+r.tot+", xong "+r.done+", trễ "+r.late);});
+    }catch(e){}
+    try{
+      if(!ST.rows.length){L.push("\nNHÂN VIÊN BÁN HÀNG: chưa có số liệu (ASM chưa cập nhật file Kết quả làm việc ngày).");}
+      else{
+        var mx=ST.max,m0=mx.slice(0,7)+"-01",d7=shiftDay(mx,-6),agg={},sd={};
+        ST.rows.forEach(function(r){
+          if(!inScope(r[1]))return;
+          var e=agg[r[2]];if(!e)e=agg[r[2]]={c:r[2],st:{},m:[0,0,0,0,0,0],w:[0,0,0,0,0,0],l:[0,0,0,0,0,0],days:{},dd:[]};
+          var v=[r[4],r[3],r[5],r[6],r[7],r[8]];e.st[r[1]]=1;
+          for(var q=0;q<6;q++){if(r[0]>=m0)e.m[q]+=v[q];if(r[0]>=d7)e.w[q]+=v[q];if(r[0]===mx)e.l[q]+=v[q];}
+          if(r[0]>=m0)e.days[r[0]]=1;
+          if(r[0]>=d7)e.dd.push(r[0].slice(5)+": "+fm(r[4])+"đ/"+r[3]+"h/"+r[5]+"bill/"+r[6]+"zalo/"+r[7]+"fash/"+r[8]+"nimo");
+          var k=r[1]+"|"+r[0],z=sd[k]||(sd[k]={s:r[1],d:r[0],v:[0,0,0,0,0,0],n:0});for(var q2=0;q2<6;q2++)z.v[q2]+=v[q2];z.n++;
+        });
+        function fv(a){return "DS "+fm(a[0])+", giờ "+a[1].toFixed(1)+", bill "+a[2]+", AOV "+(a[2]>0?fm(a[0]/a[2]):0)+", DS/giờ "+(a[1]>0?fm(a[0]/a[1]):0)+", zalo "+a[3]+", fash "+a[4]+", nimo "+a[5];}
+        var arr=Object.keys(agg).map(function(k){return agg[k];}).sort(function(a,b){return b.m[0]-a.m[0];}).slice(0,250);
+        L.push("\nNHÂN VIÊN BÁN HÀNG (số liệu từ "+ST.min+" đến "+mx+"). Mỗi người: tên | mã | cửa hàng | vị trí | THÁNG "+m0.slice(0,7)+" (số ngày có báo cáo; các chỉ số) | 7 NGÀY gần nhất | NGÀY "+mx+" | chi tiết từng ngày trong 7 ngày:");
+        arr.forEach(function(e){
+          var i=ST.emps[e.c]||[e.c,"",""];
+          L.push((i[0]||e.c)+" | "+e.c+" | "+Object.keys(e.st).join(",")+" | "+(i[2]||"")+" | THÁNG ("+Object.keys(e.days).length+" ngày): "+fv(e.m)+" | 7 NGÀY: "+fv(e.w)+" | NGÀY CUỐI: "+fv(e.l)+" | "+e.dd.join("; "));
+        });
+        L.push("\nTỔNG THEO CỬA HÀNG TỪNG NGÀY (cửa hàng | ngày | số nhân viên có báo cáo | các chỉ số):");
+        Object.keys(sd).sort().forEach(function(k){var z=sd[k];L.push(z.s+" | "+z.d+" | "+z.n+" NV | "+fv(z.v));});
+      }
+    }catch(e){}
+    L.push("\nDANH SÁCH CÔNG VIỆC (loại | tên | cửa hàng | hạn gần nhất | hoàn thành | chưa xong hôm nay | từng trễ):");
+    tasks.filter(visTask).slice(0,150).forEach(function(t){
+      var tg=t.store==="all"?"toàn bộ CH":(byId[t.store]?byId[t.store].n:t.store),r="";
+      try{r=(kindOf(t)==="dinh-ki"?"định kì":"phát sinh")+" | "+t.title+" | "+tg+" | "+effDue(t)+(t.dueTime?" "+t.dueTime:"")+" | "+(taskDone(t)?"đã xong":"chưa xong")+" | "+(pendToday(t)?"có":"không")+" | "+(lateAny(t)?"có":"không");}catch(e){r=t.title;}
+      L.push(r);
+    });
+    return L.join("\n");
+  }
+  var SYS="Bạn là Trợ lý AI của hệ thống Điều hành khu vực (chuỗi cửa hàng bán lẻ). Trả lời bằng tiếng Việt, ngắn gọn, rõ ràng, xưng 'em' và gọi người dùng là 'anh/chị'. Chỉ dùng số liệu trong phần DỮ LIỆU bên dưới; thiếu dữ liệu thì nói rõ là chưa có, không tự bịa. Khi so sánh cửa hàng thì nêu mã và tên. Có thể gợi ý hướng xử lý cho doanh số và công việc.";
+  async function ask(){
+    var ctx=buildContext(),turns=hist.slice(-10);
+    var sample=null;
+    try{sample=await window.claude.use("sample");}catch(e){}
+    if(sample){
+      var arr=turns.map(function(m,i){return {role:m.role,content:i===0?SYS+"\n\nDỮ LIỆU:\n"+ctx+"\n\nCÂU HỎI:\n"+m.content:m.content};});
+      if(arr[0].role!=="user")arr.shift();
+      var r=await sample(arr);return r.text;
+    }
+    var sb=window.supabaseClient;
+    if(sb&&sb.functions){
+      var res=await sb.functions.invoke("ask-assistant",{body:{messages:turns,context:ctx,system:SYS}});
+      if(res.error)throw new Error("fn");
+      if(res.data&&res.data.reply)return res.data.reply;
+      if(res.data&&res.data.error)throw new Error("srv:"+res.data.error);
+      throw new Error("fn");
+    }
+    throw new Error("none");
+  }
+  function add(role,text,cls){
+    var d=document.createElement("div");d.className="aim "+(role==="user"?"u":"b")+(cls?" "+cls:"");d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;
+  }
+  async function send(text){
+    text=(text||"").trim();if(!text||busy)return;
+    busy=true;sendB.disabled=true;inp.value="";
+    var sg=panel.querySelector(".ais");if(sg)sg.hidden=true;
+    add("user",text);hist.push({role:"user",content:text});
+    var w=add("bot","Đang soạn câu trả lời…","wait");
+    try{
+      var a=await ask();w.className="aim b";w.textContent=a||"Em chưa có câu trả lời.";hist.push({role:"assistant",content:w.textContent});
+    }catch(e){
+      hist.pop();w.className="aim b err";
+      w.textContent=e.message==="fn"?"Trợ lý AI chưa kết nối được máy chủ. Kiểm tra hàm ask-assistant đã được triển khai trên Supabase và anh/chị đã đăng nhập.":(String(e.message).indexOf("srv:")===0?"Trợ lý AI báo lỗi: "+e.message.slice(4):"Em chưa trả lời được lúc này, anh/chị thử lại sau nhé.");
+    }
+    busy=false;sendB.disabled=false;inp.focus();
+  }
+  function open(o){
+    if(!built)build();
+    panel.hidden=!o;fab.setAttribute("aria-expanded",o?"true":"false");
+    if(o)setTimeout(function(){inp.focus();},50);
+  }
+  function build(){
+    built=true;
+    panel=document.createElement("section");panel.className="aipanel";panel.hidden=true;panel.setAttribute("aria-label","Trợ lý AI");
+    panel.innerHTML='<header><b>Trợ lý AI</b><span class="sub2">Hỏi về doanh số, cửa hàng, nhân viên, công việc</span><button type="button" class="aic" data-x="clr" title="Cuộc trò chuyện mới" aria-label="Cuộc trò chuyện mới">Làm mới</button><button type="button" class="aic" data-x="cls" aria-label="Đóng">✕</button></header>'
+     +'<div class="aimsgs" aria-live="polite"></div>'
+     +'<div class="ais"></div>'
+     +'<form class="aif"><input type="text" id="aiInp" placeholder="Nhập câu hỏi…" autocomplete="off" aria-label="Câu hỏi cho Trợ lý AI"><button type="submit" class="btn">Gửi</button></form>';
+    document.body.appendChild(panel);
+    msgs=panel.querySelector(".aimsgs");inp=panel.querySelector("#aiInp");sendB=panel.querySelector(".aif button");
+    var sg=panel.querySelector(".ais");
+    ["Cửa hàng nào đang kém target nhất?","Top 5 nhân viên doanh số cao nhất tháng này?","Hôm nay còn công việc nào chưa xong?","Cửa hàng nào làm việc trễ nhiều nhất?","Tóm tắt tình hình khu vực"].forEach(function(q){
+      var b=document.createElement("button");b.type="button";b.className="aichip";b.textContent=q;b.addEventListener("click",function(){send(q);});sg.appendChild(b);
+    });
+    add("bot","Em là Trợ lý AI. Anh/chị có thể hỏi về doanh số, cửa hàng, nhân viên và công việc trong phạm vi được xem.");
+    panel.querySelector(".aif").addEventListener("submit",function(e){e.preventDefault();send(inp.value);});
+    panel.addEventListener("click",function(e){
+      var x=e.target.getAttribute&&e.target.getAttribute("data-x");
+      if(x==="cls")open(false);
+      if(x==="clr"){hist=[];msgs.innerHTML="";add("bot","Đã bắt đầu cuộc trò chuyện mới.");panel.querySelector(".ais").hidden=false;}
+    });
+    panel.addEventListener("keydown",function(e){if(e.key==="Escape")open(false);});
+  }
+  function init(){
+    fab=document.createElement("button");fab.type="button";fab.className="aifab";fab.setAttribute("aria-label","Trợ lý AI");fab.setAttribute("aria-expanded","false");
+    fab.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/></svg><span>Trợ lý AI</span>';
+    fab.addEventListener("click",function(){open(!panel||panel.hidden);});
+    document.body.appendChild(fab);
+  }
+  if(document.body)init();else document.addEventListener("DOMContentLoaded",init);
+})();
+
 })();

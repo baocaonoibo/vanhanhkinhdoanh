@@ -99,3 +99,12 @@ Khi chạy trên GitHub Pages (không có môi trường Claude và chưa kết 
 File `data/claude-tasks.json` chứa 15 công việc và 24 lượt hoàn thành đã tạo trên Claude (xuất 13/12/2026).
 Đăng nhập bằng tài khoản ASM, bấm **Cập nhật số liệu**, kéo xuống mục **Nhập công việc từ Claude**, bấm 2 lần (lần 2 để xác nhận).
 Việc nào đã có trong hệ thống sẽ được bỏ qua nên bấm lại không bị trùng. Sau khi nhập xong có thể xóa thư mục `data`.
+
+## Trợ lý AI (Gemini)
+
+Nút nổi "Trợ lý AI" gọi Edge Function `ask-assistant` trên Supabase; khóa Gemini chỉ nằm trong Secrets, không có trong mã web.
+
+1. Secret: `GEMINI_API_KEY` (tùy chọn `GEMINI_MODEL`, mặc định `gemini-2.5-flash`).
+2. Mã hàm: `supabase/functions/ask-assistant/index.ts` — dán vào function `ask-assistant` (hoặc `supabase functions deploy ask-assistant`).
+3. Giữ bật "Verify JWT" để chỉ người đã đăng nhập mới dùng được.
+4. Trang gửi kèm số liệu trong phạm vi quyền của người hỏi (cửa hàng, nhân viên, công việc); AI chỉ trả lời từ số liệu đó.
