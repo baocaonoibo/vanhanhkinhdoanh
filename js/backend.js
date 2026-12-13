@@ -154,7 +154,7 @@
     var weekdayVal = obj.weekday !== undefined ? Number(obj.weekday) : 0;
     var monthdayVal = obj.monthday !== undefined ? Number(obj.monthday) : 0;
     var isPeriodic = !!(dailyVal || weekdayVal || monthdayVal);
-    var kindVal = obj.kind || (isPeriodic ? "dinh-ki" : "phat-sinh");
+    var kindVal = obj.kind || (isPeriodic ? "dinh-ky" : "phat-sinh");
     var storeVal = obj.store || obj.storeCode || "all";
     var dueVal = obj.due || obj.due_date || "";
 
@@ -179,7 +179,7 @@
       monthday: monthdayVal,
       weekdays: Array.isArray(obj.weekdays) ? obj.weekdays : [],
       monthdays: Array.isArray(obj.monthdays) ? obj.monthdays : [],
-      repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
+      repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
       link: obj.link || "",
       status: obj.status || "moi",
       active: obj.active !== undefined ? !!obj.active : true,
@@ -190,7 +190,7 @@
   function mapTaskRowToDoc(row) {
     var meta = parseTaskMeta(row.description);
     var docId = meta.uiId || row.id;
-    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ki" : "phat-sinh");
+    var kindVal = meta.kind || (row.daily || row.weekday || row.monthday ? "dinh-ky" : "phat-sinh");
     var storeVal = meta.storeCode || row.store || "all";
     var dueVal = meta.due || row.due_date || "";
     var dailyVal = meta.daily !== undefined ? !!meta.daily : !!row.daily;
@@ -222,7 +222,7 @@
           monthday: monthdayVal,
           weekdays: Array.isArray(meta.weekdays) ? meta.weekdays : [],
           monthdays: Array.isArray(meta.monthdays) ? meta.monthdays : [],
-          repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
+          repeat: kindVal === "dinh-ky" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
           link: meta.link || "",
           status: row.status || "moi",
           active: true,
@@ -550,25 +550,7 @@
         }
       },
       update: async function (data) {
-        var sb = getClient();
-        var merged = Object.assign({}, data || {});
-        if (sb && col === "tasks" && (!merged.kind || !merged.createdAt)) {
-          try {
-            var prev = await sb
-              .from("activity_logs")
-              .select("details")
-              .eq("action_type", fullPath)
-              .order("created_at", { ascending: false })
-              .limit(1);
-            var prevObj = (!prev.error && prev.data && prev.data.length) ? parseDetails(prev.data[0].details) : null;
-            if (prevObj && typeof prevObj === "object") {
-              if (!merged.kind && prevObj.kind) merged.kind = prevObj.kind;
-              if (!merged.createdAt && prevObj.createdAt) merged.createdAt = prevObj.createdAt;
-              if (!merged.id && (prevObj.id || prevObj.uiId)) merged.id = prevObj.id || prevObj.uiId;
-            }
-          } catch (e) {}
-        }
-        return this.set(merged);
+        return this.set(data);
       },
       delete: async function () {
         var sb = getClient();
