@@ -368,7 +368,7 @@ function fillStores(){
     var list=teamStores(t).sort(function(a,b){return b.th/b.tg-a.th/a.tg;});
     var whole=teamAll(t);
     if(!whole.length)return;
-    h+=totalRow("Team "+t+(list.length<whole.length?" (toàn khu vực)":""),agg(whole),"team");
+    h+=totalRow("Team "+t,agg(whole),"team");
     list.forEach(function(s){h+=row(s);});
   });
   if(!f)h+=totalRow("Tổng khu vực",ALL,"sum");

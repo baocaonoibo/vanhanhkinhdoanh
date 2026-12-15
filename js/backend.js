@@ -378,11 +378,23 @@
     return { docs: [], error: null };
   }
 
-  async function notifyCollection(col) {
+  var lastSig = {};
+  function snapSig(snap) {
+    try {
+      return JSON.stringify(snap.docs.map(function (d) { return [d.id, d.data()]; }));
+    } catch (e) { return String(Math.random()); }
+  }
+
+  async function notifyCollection(col, onlyIfChanged) {
     var list = collectionListeners[col];
     if (!list || !list.length) return;
     try {
       var snap = await fetchCollectionDocs(col);
+      if (snap.docs.length || !snap.error) {
+        var sig = snapSig(snap);
+        if (onlyIfChanged && lastSig[col] === sig) return; // không đổi: khỏi vẽ lại màn hình
+        lastSig[col] = sig;
+      }
       if (!snap.docs.length && snap.error) {
         list.forEach(function (entry) {
           if (entry.errCb) entry.errCb(snap.error);
@@ -606,6 +618,32 @@
       }
     };
   }
+
+  /* Tự làm mới dữ liệu để ASM thấy cập nhật của quản lý cửa hàng mà không cần bấm F5.
+     Cứ 10 giây (khi tab đang mở) và mỗi lần quay lại tab, tải lại dữ liệu và chỉ cập nhật màn hình khi có thay đổi. */
+  var refreshing = false;
+  async function refreshAll() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      var cols = Object.keys(collectionListeners);
+      for (var i = 0; i < cols.length; i++) await notifyCollection(cols[i], true);
+    } catch (e) {}
+    refreshing = false;
+  }
+  try {
+    setInterval(function () {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      refreshAll();
+    }, 10000);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") refreshAll();
+    });
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", refreshAll);
+      window.addEventListener("online", refreshAll);
+    }
+  } catch (e) {}
 
   function createColRef(col) {
     return {
