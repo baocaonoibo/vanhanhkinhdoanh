@@ -126,6 +126,11 @@ function refreshTasks(){
   else if(tab==="tong-quan")render();
 }
 function notYet(t){return isRule(t)&&!t.daily&&occDate(t)>dstr(new Date());}
+function atLabel(t,sid,key){
+  var m=comps[t.id],v=m&&m[sid]&&m[sid][key],d=v&&v.at?new Date(v.at):null;
+  if(!d||isNaN(d.getTime()))return "";
+  return " lúc "+pad(d.getHours())+":"+pad(d.getMinutes())+" ngày "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear();
+}
 function storeChips(t){
   var tg=targets(t).filter(inScope),k=compKey(t),d=effDue(t),now=new Date(),over=!!d&&(d+"T"+(t.dueTime||"23:59"))<(dstr(now)+"T"+pad(now.getHours())+":"+pad(now.getMinutes()));
   var byId={};STORES.forEach(function(x){byId[x.id]=x;});
@@ -133,7 +138,7 @@ function storeChips(t){
   var h='<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
   tg.slice().sort(function(a,b){return +a-+b;}).forEach(function(sid){
     var done=isDoneAt(t,sid,k),lt=done&&doneLateAt(t,sid,k),c,mk,txt;
-    if(done){c=lt?"lt":"ok";mk=lt?"✓ trễ":"✓";txt=lt?"Hoàn thành trễ":"Đã hoàn thành";}
+    if(done){c=lt?"lt":"ok";mk=lt?"✓ trễ":"✓";txt=(lt?"Hoàn thành trễ":"Đã hoàn thành")+atLabel(t,sid,k);}
     else if(over){c="no";mk="✕";txt="Chưa hoàn thành, đã quá hạn";}
     else{c="wt";mk="–";txt="Chưa hoàn thành, chưa tới hạn";}
     var nm=byId[sid]?byId[sid].n:"";
@@ -586,7 +591,11 @@ function fillHistory(el,fs,fst){
       var tg=targets(t).filter(inScope).filter(function(sid){return !fs||sid===fs;}).sort(function(a,b){return +a-+b;});
       if(!tg.length)return;
       var sts=tg.map(function(sid){
-        if(isDoneAt(t,sid,key))return {sid:sid,c:doneLateAt(t,sid,key)?"lt":"ok"};
+        if(isDoneAt(t,sid,key)){
+          var cv=comps[t.id]&&comps[t.id][sid]&&comps[t.id][sid][key],cd=cv&&cv.at?new Date(cv.at):null,ct2="";
+          if(cd&&!isNaN(cd.getTime()))ct2=pad(cd.getHours())+":"+pad(cd.getMinutes())+" "+pad(cd.getDate())+"/"+pad(cd.getMonth()+1);
+          return {sid:sid,c:doneLateAt(t,sid,key)?"lt":"ok",at:ct2};
+        }
         return {sid:sid,c:over?"no":"wt"};
       });
       var nd=sts.filter(function(x){return x.c==="ok"||x.c==="lt";}).length,nl=sts.filter(function(x){return x.c==="lt"||x.c==="no";}).length;
@@ -612,9 +621,9 @@ function fillHistory(el,fs,fst){
      +(t.note?'<div class="note">'+esc(t.note)+'</div>':"")
      +'<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
     r.sts.forEach(function(x){
-      var nm=byId[x.sid]?byId[x.sid].n:"",mk=x.c==="ok"?"✓":x.c==="lt"?"✓ trễ":x.c==="no"?"✕":"–";
+      var nm=byId[x.sid]?byId[x.sid].n:"",mk=(x.c==="ok"?"✓":x.c==="lt"?"✓ trễ":x.c==="no"?"✕":"–")+"";
       var txt=x.c==="ok"?"Đã hoàn thành":x.c==="lt"?"Hoàn thành trễ":x.c==="no"?"Chưa hoàn thành, đã quá hạn":"Chưa tới hạn";
-      h+='<span class="'+x.c+'" title="'+esc(x.sid+" - "+nm+": "+txt)+'">'+esc(x.sid)+" "+mk+'</span>';
+      h+='<span class="'+x.c+'" title="'+esc(x.sid+" - "+nm+": "+txt+(x.c==="ok"||x.c==="lt"?atLabel(t,x.sid,r.key):""))+'">'+esc(x.sid)+" "+mk+'</span>';
     });
     h+='</div>';
     var pf=[];
