@@ -142,7 +142,7 @@ function storeChips(t){
     else if(over){c="no";mk="✕";txt="Chưa hoàn thành, đã quá hạn";}
     else{c="wt";mk="–";txt="Chưa hoàn thành, chưa tới hạn";}
     var nm=byId[sid]?byId[sid].n:"";
-    h+='<button type="button" class="'+c+(sid===sel?" on":"")+'" data-act="pickstore" data-store="'+esc(sid)+'" data-id="'+esc(t.id)+'" title="'+esc(sid+" - "+nm+": "+txt)+'" aria-label="'+esc(sid+": "+txt)+'">'+esc(sid)+" "+mk+'</button>';
+    h+='<button type="button" class="'+c+(sid===sel?" on":"")+'" data-act="pickstore" data-store="'+esc(sid)+'" data-id="'+esc(t.id)+'" data-info="'+esc(sid+" - "+nm+": "+txt)+'" title="'+esc(sid+" - "+nm+": "+txt)+'" aria-label="'+esc(sid+": "+txt)+'">'+esc(sid)+" "+mk+'</button>';
   });
   return h+'</div>';
 }
@@ -282,7 +282,7 @@ async function addPerm(id){
   try{await db.doc("perms/"+id).set({uid:id,stores:[],tabs:(permDefault&&permDefault.tabs?permDefault.tabs:DEF_TABS).slice(),complete:true,note:"",createdAt:now,updatedAt:now});toast("Đã thêm người. Chọn cửa hàng phụ trách cho họ.");}
   catch(e){toast("Chưa thêm được. Cần quyền chỉnh sửa trang.");}
 }
-function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){t.hidden=true;},3000);}
+function toast(msg,ms){var t=document.getElementById("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){t.hidden=true;},ms||3000);}
 
 function agg(list){
   var r={tg:0,cy:0,th:0,b0:0,b1:0,i0:0,i1:0};
@@ -568,6 +568,7 @@ function fillTasks(){
       h+='</select>';
     }
     if(canDo())h+='<button class="btn ghost" data-act="done" data-id="'+esc(t.id)+'" aria-pressed="'+isDone+'">Hoàn thành</button>';
+    if(!canEdit&&sel&&sel!=="__all"&&isDoneAt(t,sel,compKey(t))){var dl=doneLateAt(t,sel,compKey(t)),al=atLabel(t,sel,compKey(t));if(al)h+='<span class="dtime'+(dl?" lt":"")+'">'+(dl?"Hoàn thành trễ":"Đã hoàn thành")+esc(al)+'</span>';}
     else h+='<span class="sub2">Chỉ xem</span>';
     if(canEdit)h+='<button class="btn ghost" data-act="del" data-id="'+esc(t.id)+'">Xóa</button><button class="btn ghost" data-act="edit" data-id="'+esc(t.id)+'">Chỉnh sửa</button>';
     h+='</div></div>';
@@ -623,7 +624,9 @@ function fillHistory(el,fs,fst){
     r.sts.forEach(function(x){
       var nm=byId[x.sid]?byId[x.sid].n:"",mk=(x.c==="ok"?"✓":x.c==="lt"?"✓ trễ":x.c==="no"?"✕":"–")+"";
       var txt=x.c==="ok"?"Đã hoàn thành":x.c==="lt"?"Hoàn thành trễ":x.c==="no"?"Chưa hoàn thành, đã quá hạn":"Chưa tới hạn";
-      h+='<span class="'+x.c+'" title="'+esc(x.sid+" - "+nm+": "+txt+(x.c==="ok"||x.c==="lt"?atLabel(t,x.sid,r.key):""))+'">'+esc(x.sid)+" "+mk+'</span>';
+      var info=x.sid+" - "+nm+": "+txt+(x.c==="ok"||x.c==="lt"?atLabel(t,x.sid,r.key):"");
+      if(canEdit)h+='<button type="button" class="'+x.c+'" data-act="chipinfo" data-info="'+esc(info)+'" title="'+esc(info)+'">'+esc(x.sid)+" "+mk+'</button>';
+      else h+='<span class="'+x.c+'" title="'+esc(info)+'">'+esc(x.sid)+" "+mk+(x.at?" · "+x.at:"")+'</span>';
     });
     h+='</div>';
     var pf=[];
@@ -921,7 +924,8 @@ document.getElementById("main").addEventListener("click",function(e){
   var b=e.target.closest("button[data-act]"); if(!b)return;
   var act=b.dataset.act,id=b.dataset.id;
   if(act==="done"){var cs=b.closest(".acts").querySelector(".csel"),t0=tasks.filter(function(x){return x.id===id;})[0];var pin=document.getElementById("pf_"+id);toggleDone(id,cs?cs.value:(t0?t0.store:""),pin?pin.value:"");}
-  else if(act==="pickstore"){doStore=b.dataset.store;ls("do",doStore);fillTasks();}
+  else if(act==="pickstore"){doStore=b.dataset.store;ls("do",doStore);fillTasks();if(b.dataset.info)toast(b.dataset.info,4500);}
+  else if(act==="chipinfo"){toast(b.dataset.info,4500);}
   else if(act==="del"){
     if(b.dataset.armed){delTask(id);}
     else{b.dataset.armed="1";b.textContent="Bấm lại để xóa";setTimeout(function(){if(b.isConnected){delete b.dataset.armed;b.textContent="Xóa";}},3000);}
