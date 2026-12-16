@@ -518,7 +518,8 @@ function vTasks(){
      +'<div class="full"><button class="btn" type="submit">'+(et?"Lưu thay đổi":"Giao việc")+'</button>'+(et?' <button class="btn ghost" type="button" data-act="cancel-edit">Hủy</button>':"")+'</div></form></section>';
   }
   h+='<section class="panel"><h2>'+(sub==="dinh-ki"?"Danh sách việc định kì":"Danh sách việc phát sinh")+'</h2><div class="filters">'
-   +'<select id="tfd" aria-label="Chọn công việc theo ngày"><option value="today" selected>Công việc hôm nay</option><option value="all">Tất cả công việc</option></select>'
+   +'<select id="tfd" aria-label="Chọn công việc theo ngày"><option value="today" selected>Công việc hôm nay</option><option value="all">Tất cả công việc</option><option value="range">Lịch sử hoàn thành</option></select>'
+   +'<label class="drl" id="tfFromL" hidden>Từ ngày<input type="date" id="tfFrom" aria-label="Từ ngày"></label><label class="drl" id="tfToL" hidden>Đến ngày<input type="date" id="tfTo" aria-label="Đến ngày"></label>'
    +storeSel("tfs",true,myStore)
    +'<select id="tfst"><option value="">Mọi trạng thái</option><option value="open" selected>Chưa xong</option><option value="late">Đã trễ</option><option value="xong">Hoàn thành</option></select>'
    +'</div>'+'<div id="taskList"></div></section>';
@@ -530,6 +531,7 @@ function fillTasks(){
   if(tasksState==="off"){el.innerHTML='<div class="empty">Cần đăng nhập để xem và cập nhật công việc.</div>';return;}
   if(tasksState==="error"){el.innerHTML='<div class="empty">Chưa tải được công việc. Tải lại trang để thử lại.</div>';return;}
   var fs=document.getElementById("tfs").value, fst=document.getElementById("tfst").value, fd=document.getElementById("tfd").value, today=dstr(new Date());
+  if(fd==="range"){fillHistory(el,fs,fst);return;}
   var list=tasks.filter(function(t){
     if(kindOf(t)!==sub||!visTask(t))return false;
     if(fd==="today"&&effDue(t)!==today&&!isLate(t))return false;
@@ -568,6 +570,79 @@ function fillTasks(){
   var keepPf={};el.querySelectorAll(".pfin").forEach(function(i){if(i.value!==i.getAttribute("data-sv"))keepPf[i.id]={s:i.getAttribute("data-s"),v:i.value};});
   el.innerHTML=h;
   Object.keys(keepPf).forEach(function(k){var i=document.getElementById(k);if(i&&i.getAttribute("data-s")===keepPf[k].s)i.value=keepPf[k].v;});
+}
+var tlF={from:"",to:""};
+/* Xem lại công việc trong khoảng ngày: mỗi lần đến hạn của một việc là một dòng, kèm tình trạng từng cửa hàng */
+function fillHistory(el,fs,fst){
+  var today=dstr(new Date()),now=new Date();
+  if(!tlF.to)tlF.to=today;
+  if(!tlF.from)tlF.from=dstr(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
+  var rows=[];
+  tasks.forEach(function(t){
+    if(kindOf(t)!==sub||!visTask(t))return;
+    if(fs&&t.store!=="all"&&t.store!==fs)return;
+    occList(t,tlF.from,tlF.to).forEach(function(d){
+      var key=isRule(t)?d:"x",over=atTime(pdate(d),t.dueTime)<now;
+      var tg=targets(t).filter(inScope).filter(function(sid){return !fs||sid===fs;}).sort(function(a,b){return +a-+b;});
+      if(!tg.length)return;
+      var sts=tg.map(function(sid){
+        if(isDoneAt(t,sid,key))return {sid:sid,c:doneLateAt(t,sid,key)?"lt":"ok"};
+        return {sid:sid,c:over?"no":"wt"};
+      });
+      var nd=sts.filter(function(x){return x.c==="ok"||x.c==="lt";}).length,nl=sts.filter(function(x){return x.c==="lt"||x.c==="no";}).length;
+      if(fst==="open"&&nd===sts.length)return;
+      if(fst==="late"&&!nl)return;
+      if(fst==="xong"&&nd!==sts.length)return;
+      rows.push({t:t,d:d,key:key,sts:sts,nd:nd,nl:nl});
+    });
+  });
+  rows.sort(function(a,b){return (b.d+(b.t.dueTime||"23:59")).localeCompare(a.d+(a.t.dueTime||"23:59"));});
+  var span=tlF.from===tlF.to?fdmy(tlF.from):fdmy(tlF.from)+" – "+fdmy(tlF.to);
+  if(!rows.length){el.innerHTML='<div class="empty">Không có công việc nào trong khoảng '+esc(span)+' khớp bộ lọc.</div>';return;}
+  var tot=0,dn=0,lt=0,no=0;
+  rows.forEach(function(r){r.sts.forEach(function(x){tot++;if(x.c==="ok"||x.c==="lt")dn++;if(x.c==="lt")lt++;if(x.c==="no")no++;});});
+  var cap=300,shown=rows.slice(0,cap);
+  var h='<div class="lbl" style="margin-bottom:8px">'+esc(span)+' · '+rows.length+' lượt việc · '+dn+'/'+tot+' lượt cửa hàng hoàn thành · '+lt+' hoàn thành trễ · '+no+' chưa làm, quá hạn</div>';
+  shown.forEach(function(r){
+    var t=r.t,s=byId[t.store],wd=WD[(pdate(r.d).getDay()+6)%7],all=r.sts.length;
+    h+='<div class="task"><div class="h"><strong>'+esc(t.title)+'</strong><span class="meta">'
+     +'<span class="pill '+(r.nd>=all?"good":r.nd?"warn":"mute")+'">'+r.nd+'/'+all+' cửa hàng hoàn thành</span>'
+     +(r.nl?'<span class="pill '+(r.sts.some(function(x){return x.c==="no";})?"bad":"warn")+'">'+(r.sts.some(function(x){return x.c==="no";})?"Có cửa hàng chưa làm":"Hoàn thành trễ")+'</span>':"")+'</span></div>'
+     +'<div class="meta"><span>'+esc(t.store==="all"?"Toàn bộ cửa hàng":(s?s.n+" · Team "+s.t:""))+'</span><span>'+esc(wd)+', <span class="num">'+fdmy(r.d)+'</span>'+(t.dueTime?' · hạn <span class="num">'+esc(t.dueTime)+'</span>':"")+'</span>'+(ruleLabel(t)?'<span class="pill mute">'+esc(ruleLabel(t))+'</span>':"")+'</div>'
+     +(t.note?'<div class="note">'+esc(t.note)+'</div>':"")
+     +'<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
+    r.sts.forEach(function(x){
+      var nm=byId[x.sid]?byId[x.sid].n:"",mk=x.c==="ok"?"✓":x.c==="lt"?"✓ trễ":x.c==="no"?"✕":"–";
+      var txt=x.c==="ok"?"Đã hoàn thành":x.c==="lt"?"Hoàn thành trễ":x.c==="no"?"Chưa hoàn thành, đã quá hạn":"Chưa tới hạn";
+      h+='<span class="'+x.c+'" title="'+esc(x.sid+" - "+nm+": "+txt)+'">'+esc(x.sid)+" "+mk+'</span>';
+    });
+    h+='</div>';
+    var pf=[];
+    r.sts.forEach(function(x){var m=comps[t.id],v=m&&m[x.sid]&&m[x.sid][r.key],u=safeUrl(v&&v.p);if(u)pf.push('<a class="lkopen" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Link nghiệm thu '+esc(x.sid)+'</a>');});
+    if(pf.length)h+='<div class="pf">'+pf.join(" ")+'</div>';
+    h+=linkBox(t)+'</div>';
+  });
+  if(rows.length>cap)h+='<div class="empty">Đang hiện '+cap+' dòng mới nhất trong '+rows.length+'. Thu hẹp khoảng ngày để xem đầy đủ.</div>';
+  el.innerHTML=h;
+}
+function bindRange(){
+  var today=dstr(new Date()),fd=document.getElementById("tfd"),fr=document.getElementById("tfFrom"),to=document.getElementById("tfTo");
+  if(!fd||!fr||!to)return;
+  fr.max=today;to.max=today;
+  function show(){var on=fd.value==="range";document.getElementById("tfFromL").hidden=!on;document.getElementById("tfToL").hidden=!on;}
+  fd.addEventListener("change",function(){
+    show();
+    if(fd.value==="range"){
+      if(!tlF.to)tlF.to=today;
+      if(!tlF.from)tlF.from=dstr(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()-1));
+      fr.value=tlF.from;to.value=tlF.to;
+      document.getElementById("tfst").value="";
+    }else document.getElementById("tfst").value="open";
+    fillTasks();
+  });
+  fr.addEventListener("change",function(){tlF.from=fr.value||today;if(tlF.from>tlF.to){tlF.to=tlF.from;to.value=tlF.to;}fillTasks();});
+  to.addEventListener("change",function(){tlF.to=to.value||today;if(tlF.to<tlF.from){tlF.from=tlF.to;fr.value=tlF.from;}fillTasks();});
+  show();
 }
 var tsF={from:"",to:"",kind:"",auto:true};
 function pdate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
@@ -804,7 +879,7 @@ function render(){
     fillTasks();
     document.getElementById("tfs").addEventListener("change",function(e){myStore=e.target.value;ls("store",myStore);fillTasks();});
     document.getElementById("tfst").addEventListener("change",fillTasks);
-    document.getElementById("tfd").addEventListener("change",fillTasks);
+    bindRange();
     var f=document.getElementById("tf"); if(f)f.addEventListener("submit",addTask);
     if(f&&editId)fillForm();
   }
