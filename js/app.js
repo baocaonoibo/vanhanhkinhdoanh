@@ -122,7 +122,7 @@ function taskDone(t){var tg=scopeTargets(t);if(!tg.length)return true;var k=comp
 /* Việc tuần hoặc tháng mà ngày làm của kỳ này chưa tới */
 function pendToday(t){return !taskDone(t)&&(effDue(t)===dstr(new Date())||isLate(t));}
 function refreshTasks(){
-  if(tab==="cong-viec"){if(sub==="thong-ke")fillStats();else if(sub)fillTasks();else render();}
+  if(tab==="cong-viec"){if(sub==="thong-ke")fillStats();else if(sub==="lich-su")fillHist();else if(sub==="rut-gon")fillBrief();else if(sub)fillTasks();else render();}
   else if(tab==="tong-quan")render();
 }
 function notYet(t){return isRule(t)&&!t.daily&&occDate(t)>dstr(new Date());}
@@ -484,7 +484,7 @@ function fdmy(s){var p=String(s||"").split("-");return p.length===3?p[2]+"/"+p[1
 function n1(v){return v.toLocaleString("vi-VN",{minimumFractionDigits:0,maximumFractionDigits:1});}
 
 /* ---------- Công việc ---------- */
-var KIND={"dinh-ki":"Công việc định kì","phat-sinh":"Công việc phát sinh","thong-ke":"Thống kê hiệu suất công việc"};
+var KIND={"dinh-ki":"Công việc định kì","phat-sinh":"Công việc phát sinh","thong-ke":"Thống kê hiệu suất công việc","lich-su":"Lịch sử hoàn thành","rut-gon":"Danh sách công việc rút gọn"};
 var KIND_DESC={"dinh-ki":"Việc lặp lại theo chu kỳ của khu vực.","phat-sinh":"Việc giao thêm khi có yêu cầu đột xuất."};
 function safeUrl(u){u=String(u||"").trim();return /^https?:\/\/\S+$/i.test(u)?u:"";}
 function linkBox(t){
@@ -505,10 +505,14 @@ function vTasks(){
         pl='<div class="cnt"><span class="pill '+(nt?"acc":"good")+'">'+nt+' công việc chưa xong hôm nay</span><span class="pill mute">'+n+' công việc chưa xong tất cả</span></div>';}
       c+='<a class="choice" href="#cong-viec-'+k+'"><h2>'+KIND[k]+'</h2><p>'+KIND_DESC[k]+'</p>'+pl+'</a>';
     });
-    c+='</div><div style="margin-top:14px"><a class="choice" href="#cong-viec-thong-ke"><h2>Thống kê hiệu suất công việc</h2><p>Hoàn thành, chưa hoàn thành và đã trễ của từng cửa hàng và toàn khu vực, theo ngày hoặc khoảng thời gian.</p></a></div>';
+    c+='</div><div class="cols" style="margin-top:14px"><a class="choice" href="#cong-viec-lich-su"><h2>Lịch sử hoàn thành</h2><p>Xem lại việc định kì và việc phát sinh của khu vực và từng cửa hàng theo khoảng ngày, kèm tình trạng hoàn thành.</p></a>'
+     +'<a class="choice" href="#cong-viec-thong-ke"><h2>Thống kê hiệu suất công việc</h2><p>Hoàn thành, chưa hoàn thành và đã trễ của từng cửa hàng và toàn khu vực, theo ngày hoặc khoảng thời gian.</p></a></div>'
+     +(canEdit?'<div style="margin-top:14px"><a class="choice" href="#cong-viec-rut-gon"><h2>Danh sách công việc rút gọn</h2><p>Bảng gọn: tên việc, thời hạn, chu kỳ và cửa hàng thực hiện.</p></a></div>':"");
     return c;
   }
   if(sub==="thong-ke")return vStats();
+  if(sub==="lich-su")return vHistory();
+  if(sub==="rut-gon")return canEdit?vBrief():'<div style="margin-bottom:6px"><a class="back" href="#cong-viec">← Công việc</a></div><div class="empty">Mục này chỉ dành cho ASM.</div>';
   var et=editId?tasks.filter(function(x){return x.id===editId&&kindOf(x)===sub;})[0]:null;
   var h='<div style="margin-bottom:6px"><a class="back" href="#cong-viec">← Công việc</a></div><h2 class="ptitle">'+KIND[sub]+'</h2>';
   if(canEdit){
@@ -523,8 +527,7 @@ function vTasks(){
      +'<div class="full"><button class="btn" type="submit">'+(et?"Lưu thay đổi":"Giao việc")+'</button>'+(et?' <button class="btn ghost" type="button" data-act="cancel-edit">Hủy</button>':"")+'</div></form></section>';
   }
   h+='<section class="panel"><h2>'+(sub==="dinh-ki"?"Danh sách việc định kì":"Danh sách việc phát sinh")+'</h2><div class="filters">'
-   +'<select id="tfd" aria-label="Chọn công việc theo ngày"><option value="today" selected>Công việc hôm nay</option><option value="all">Tất cả công việc</option><option value="range">Lịch sử hoàn thành</option></select>'
-   +'<label class="drl" id="tfFromL" hidden>Từ ngày<input type="date" id="tfFrom" aria-label="Từ ngày"></label><label class="drl" id="tfToL" hidden>Đến ngày<input type="date" id="tfTo" aria-label="Đến ngày"></label>'
+   +'<select id="tfd" aria-label="Chọn công việc theo ngày"><option value="today" selected>Công việc hôm nay</option><option value="all">Tất cả công việc</option></select>'
    +storeSel("tfs",true,myStore)
    +'<select id="tfst"><option value="">Mọi trạng thái</option><option value="open" selected>Chưa xong</option><option value="late">Đã trễ</option><option value="xong">Hoàn thành</option></select>'
    +'</div>'+'<div id="taskList"></div></section>';
@@ -536,7 +539,6 @@ function fillTasks(){
   if(tasksState==="off"){el.innerHTML='<div class="empty">Cần đăng nhập để xem và cập nhật công việc.</div>';return;}
   if(tasksState==="error"){el.innerHTML='<div class="empty">Chưa tải được công việc. Tải lại trang để thử lại.</div>';return;}
   var fs=document.getElementById("tfs").value, fst=document.getElementById("tfst").value, fd=document.getElementById("tfd").value, today=dstr(new Date());
-  if(fd==="range"){fillHistory(el,fs,fst);return;}
   var list=tasks.filter(function(t){
     if(kindOf(t)!==sub||!visTask(t))return false;
     if(fd==="today"&&effDue(t)!==today&&!isLate(t))return false;
@@ -579,13 +581,13 @@ function fillTasks(){
 }
 var tlF={from:"",to:""};
 /* Xem lại công việc trong khoảng ngày: mỗi lần đến hạn của một việc là một dòng, kèm tình trạng từng cửa hàng */
-function fillHistory(el,fs,fst){
+function fillHistory(el,fs,fst,kind){
   var today=dstr(new Date()),now=new Date();
   if(!tlF.to)tlF.to=today;
   if(!tlF.from)tlF.from=dstr(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
   var rows=[];
   tasks.forEach(function(t){
-    if(kindOf(t)!==sub||!visTask(t))return;
+    if((kind&&kindOf(t)!==kind)||!visTask(t))return;
     if(fs&&t.store!=="all"&&t.store!==fs)return;
     occList(t,tlF.from,tlF.to).forEach(function(d){
       var key=isRule(t)?d:"x",over=atTime(pdate(d),t.dueTime)<now;
@@ -616,7 +618,7 @@ function fillHistory(el,fs,fst){
   shown.forEach(function(r){
     var t=r.t,s=byId[t.store],wd=WD[(pdate(r.d).getDay()+6)%7],all=r.sts.length;
     h+='<div class="task"><div class="h"><strong>'+esc(t.title)+'</strong><span class="meta">'
-     +'<span class="pill '+(r.nd>=all?"good":r.nd?"warn":"mute")+'">'+r.nd+'/'+all+' cửa hàng hoàn thành</span>'
+     +'<span class="pill mute">'+(kindOf(t)==="dinh-ki"?"Định kì":"Phát sinh")+'</span><span class="pill '+(r.nd>=all?"good":r.nd?"warn":"mute")+'">'+r.nd+'/'+all+' cửa hàng hoàn thành</span>'
      +(r.nl?'<span class="pill '+(r.sts.some(function(x){return x.c==="no";})?"bad":"warn")+'">'+(r.sts.some(function(x){return x.c==="no";})?"Có cửa hàng chưa làm":"Hoàn thành trễ")+'</span>':"")+'</span></div>'
      +'<div class="meta"><span>'+esc(t.store==="all"?"Toàn bộ cửa hàng":(s?s.n+" · Team "+s.t:""))+'</span><span>'+esc(wd)+', <span class="num">'+fdmy(r.d)+'</span>'+(t.dueTime?' · hạn <span class="num">'+esc(t.dueTime)+'</span>':"")+'</span>'+(ruleLabel(t)?'<span class="pill mute">'+esc(ruleLabel(t))+'</span>':"")+'</div>'
      +(t.note?'<div class="note">'+esc(t.note)+'</div>':"")
@@ -637,24 +639,91 @@ function fillHistory(el,fs,fst){
   if(rows.length>cap)h+='<div class="empty">Đang hiện '+cap+' dòng mới nhất trong '+rows.length+'. Thu hẹp khoảng ngày để xem đầy đủ.</div>';
   el.innerHTML=h;
 }
-function bindRange(){
-  var today=dstr(new Date()),fd=document.getElementById("tfd"),fr=document.getElementById("tfFrom"),to=document.getElementById("tfTo");
-  if(!fd||!fr||!to)return;
-  fr.max=today;to.max=today;
-  function show(){var on=fd.value==="range";document.getElementById("tfFromL").hidden=!on;document.getElementById("tfToL").hidden=!on;}
-  fd.addEventListener("change",function(){
-    show();
-    if(fd.value==="range"){
-      if(!tlF.to)tlF.to=today;
-      if(!tlF.from)tlF.from=dstr(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()-1));
-      fr.value=tlF.from;to.value=tlF.to;
-      document.getElementById("tfst").value="";
-    }else document.getElementById("tfst").value="open";
-    fillTasks();
+function vHistory(){
+  return '<div style="margin-bottom:6px"><a class="back" href="#cong-viec">← Công việc</a></div><h2 class="ptitle">Lịch sử hoàn thành</h2>'
+   +'<section class="panel"><div class="filters">'
+   +'<label class="drl">Từ ngày<input type="date" id="hfFrom" aria-label="Từ ngày"></label><label class="drl">Đến ngày<input type="date" id="hfTo" aria-label="Đến ngày"></label>'
+   +'<select id="hfk" aria-label="Loại công việc"><option value="">Tất cả loại công việc</option><option value="dinh-ki">Công việc định kì</option><option value="phat-sinh">Công việc phát sinh</option></select>'
+   +storeSel("hfs",true,myStore)
+   +'<select id="hfst" aria-label="Trạng thái"><option value="" selected>Mọi trạng thái</option><option value="open">Chưa xong</option><option value="late">Đã trễ</option><option value="xong">Hoàn thành</option></select>'
+   +'</div><div id="histList"></div></section>';
+}
+function fillHist(){
+  var el=document.getElementById("histList");if(!el)return;
+  if(tasksState==="loading"){el.innerHTML='<div class="empty">Đang tải công việc…</div>';return;}
+  if(tasksState==="off"){el.innerHTML='<div class="empty">Cần đăng nhập để xem công việc.</div>';return;}
+  if(tasksState!=="ready"){el.innerHTML='<div class="empty">Chưa tải được công việc. Tải lại trang để thử lại.</div>';return;}
+  fillHistory(el,document.getElementById("hfs").value,document.getElementById("hfst").value,document.getElementById("hfk").value);
+}
+function bindHist(){
+  var today=dstr(new Date()),fr=document.getElementById("hfFrom"),to=document.getElementById("hfTo");
+  if(!tlF.to)tlF.to=today;
+  if(!tlF.from)tlF.from=dstr(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()-1));
+  fr.value=tlF.from;to.value=tlF.to;fr.max=today;to.max=today;
+  fr.addEventListener("change",function(){tlF.from=fr.value||today;if(tlF.from>tlF.to){tlF.to=tlF.from;to.value=tlF.to;}fillHist();});
+  to.addEventListener("change",function(){tlF.to=to.value||today;if(tlF.to<tlF.from){tlF.from=tlF.to;fr.value=tlF.from;}fillHist();});
+  document.getElementById("hfk").addEventListener("change",fillHist);
+  document.getElementById("hfst").addEventListener("change",fillHist);
+  document.getElementById("hfs").addEventListener("change",function(e){myStore=e.target.value;ls("store",myStore);fillHist();});
+  fillHist();
+}
+/* Danh sách công việc rút gọn: chỉ tên, thời hạn, chu kỳ (việc định kì) và cửa hàng thực hiện */
+function vBrief(){
+  return '<div style="margin-bottom:6px"><a class="back" href="#cong-viec">← Công việc</a></div><h2 class="ptitle">Danh sách công việc rút gọn</h2>'
+   +'<section class="panel"><div class="filters">'
+   +'<label class="drl">Từ ngày<input type="date" id="bfFrom" aria-label="Từ ngày"></label><label class="drl">Đến ngày<input type="date" id="bfTo" aria-label="Đến ngày"></label>'
+   +'<select id="bfk" aria-label="Loại công việc"><option value="">Tất cả loại công việc</option><option value="dinh-ki">Công việc định kì</option><option value="phat-sinh">Công việc phát sinh</option></select>'
+   +storeSel("bfs",true,myStore)
+   +'</div><div id="briefList"></div></section>';
+}
+var tbF={from:"",to:""};
+function dueIn(t,from,to){
+  if(!isRule(t))return !!t.due&&t.due>=from&&t.due<=to;
+  var ct=t.createdAt?new Date(t.createdAt):null,n=0;
+  for(var d=pdate(from),end=pdate(to);d<=end&&n<800;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1),n++){
+    var dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),wl=wdList(t),ml=mdList(t);
+    var ok=t.daily||(wl.length&&wl.indexOf(((d.getDay()+6)%7)+1)>=0)||(ml.length&&ml.some(function(x){return d.getDate()===Math.min(x,dim);}));
+    if(!ok)continue;
+    if(ct&&!isNaN(ct.getTime())&&atTime(d,t.dueTime)<ct)continue;
+    return true;
+  }
+  return false;
+}
+function fillBrief(){
+  var el=document.getElementById("briefList");if(!el)return;
+  if(tasksState==="loading"){el.innerHTML='<div class="empty">Đang tải công việc…</div>';return;}
+  if(tasksState==="off"){el.innerHTML='<div class="empty">Cần đăng nhập để xem công việc.</div>';return;}
+  if(tasksState!=="ready"){el.innerHTML='<div class="empty">Chưa tải được công việc. Tải lại trang để thử lại.</div>';return;}
+  var k=document.getElementById("bfk").value,fs=document.getElementById("bfs").value;
+  var list=tasks.filter(function(t){
+    if(!visTask(t))return false;
+    if(k&&kindOf(t)!==k)return false;
+    if(fs&&t.store!=="all"&&t.store!==fs)return false;
+    return dueIn(t,tbF.from,tbF.to);
+  }).sort(function(a,b){
+    if(kindOf(a)!==kindOf(b))return kindOf(a)==="dinh-ki"?-1:1;
+    return (a.due||"").localeCompare(b.due||"")||(a.dueTime||"").localeCompare(b.dueTime||"")||String(a.title).localeCompare(String(b.title));
   });
-  fr.addEventListener("change",function(){tlF.from=fr.value||today;if(tlF.from>tlF.to){tlF.to=tlF.from;to.value=tlF.to;}fillTasks();});
-  to.addEventListener("change",function(){tlF.to=to.value||today;if(tlF.to<tlF.from){tlF.from=tlF.to;fr.value=tlF.from;}fillTasks();});
-  show();
+  var span=tbF.from===tbF.to?fdmy(tbF.from):fdmy(tbF.from)+" – "+fdmy(tbF.to);
+  if(!list.length){el.innerHTML='<div class="empty">Không có công việc nào đến hạn trong '+esc(span)+'.</div>';return;}
+  var h='<div class="lbl" style="margin-bottom:8px">'+esc(span)+' · '+list.length+' công việc</div><div class="tw"><table class="t2" style="min-width:680px"><thead><tr><th>Tên công việc</th><th>Thời hạn hoàn thành</th><th>Thời gian (việc định kì)</th><th>Cửa hàng thực hiện</th></tr></thead><tbody>';
+  list.forEach(function(t){
+    var rule=isRule(t),s=byId[t.store];
+    var hn=rule?(t.dueTime?"Trước "+esc(t.dueTime):"–"):(t.due?'<span class="num">'+fdmy(t.due)+'</span>'+(t.dueTime?" · "+esc(t.dueTime):""):"–");
+    h+='<tr><td><strong>'+esc(t.title)+'</strong><br><span class="pill mute">'+(rule?"Định kì":"Phát sinh")+'</span></td><td>'+hn+'</td><td>'+(rule?esc(ruleLabel(t)):"–")+'</td><td>'+esc(t.store==="all"?"Toàn bộ cửa hàng":(s?s.id+" - "+s.n+" · Team "+s.t:t.store))+'</td></tr>';
+  });
+  el.innerHTML=h+'</tbody></table></div>';
+}
+function bindBrief(){
+  if(!document.getElementById("bfFrom"))return;
+  var today=dstr(new Date()),fr=document.getElementById("bfFrom"),to=document.getElementById("bfTo");
+  if(!tbF.from||!tbF.to){tbF.from=today;tbF.to=today;}
+  fr.value=tbF.from;to.value=tbF.to;
+  fr.addEventListener("change",function(){tbF.from=fr.value||today;if(tbF.from>tbF.to){tbF.to=tbF.from;to.value=tbF.to;}fillBrief();});
+  to.addEventListener("change",function(){tbF.to=to.value||today;if(tbF.to<tbF.from){tbF.from=tbF.to;fr.value=tbF.from;}fillBrief();});
+  document.getElementById("bfk").addEventListener("change",fillBrief);
+  document.getElementById("bfs").addEventListener("change",function(e){myStore=e.target.value;ls("store",myStore);fillBrief();});
+  fillBrief();
 }
 var tsF={from:"",to:"",kind:"",auto:true};
 function pdate(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
@@ -887,18 +956,20 @@ function render(){
   if(tab==="phan-quyen")fillPerm();
   if(tab==="cua-hang"){fillStores();document.getElementById("tf0").addEventListener("change",fillStores);}
   if(tab==="cong-viec"&&sub==="thong-ke")bindStats();
+  else if(tab==="cong-viec"&&sub==="lich-su")bindHist();
+  else if(tab==="cong-viec"&&sub==="rut-gon")bindBrief();
   else if(tab==="cong-viec"&&sub){
     fillTasks();
     document.getElementById("tfs").addEventListener("change",function(e){myStore=e.target.value;ls("store",myStore);fillTasks();});
     document.getElementById("tfst").addEventListener("change",fillTasks);
-    bindRange();
+    document.getElementById("tfd").addEventListener("change",fillTasks);
     var f=document.getElementById("tf"); if(f)f.addEventListener("submit",addTask);
     if(f&&editId)fillForm();
   }
 }
 function route(){
   var t=(location.hash||"").slice(1);sub="";editId="";
-  if(t==="cong-viec-dinh-ki"||t==="cong-viec-phat-sinh"||t==="cong-viec-thong-ke"){tab="cong-viec";sub=t.slice(10);}
+  if(t==="cong-viec-dinh-ki"||t==="cong-viec-phat-sinh"||t==="cong-viec-thong-ke"||t==="cong-viec-lich-su"||t==="cong-viec-rut-gon"){tab="cong-viec";sub=t.slice(10);}
   else tab=["tong-quan","cua-hang","nhan-vien","cong-viec","phan-quyen"].indexOf(t)>=0?t:"tong-quan";
   if(permReady&&!allowedTab(tab)){tab=firstAllowed()||"none";sub="";}
   render();
