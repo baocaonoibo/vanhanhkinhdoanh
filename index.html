@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Điều hành khu vực</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261216b">
+<link rel="stylesheet" href="css/style.css?v=20261218f">
 <style>
   .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
   .auth-gate[hidden]{display:none}
@@ -138,10 +138,14 @@
   </section>
   <nav id="nav" aria-label="Mục chính">
     <a href="#tong-quan" data-t="tong-quan">Tổng quan</a>
-    <a href="#cua-hang" data-t="cua-hang">Cửa hàng</a>
-    <a href="#nhan-vien" data-t="nhan-vien">Nhân viên</a>
+    <button type="button" class="ngb" id="navSales" aria-haspopup="true" aria-expanded="false" aria-controls="navMenu">Doanh số <span aria-hidden="true">▾</span></button>
+    <a href="#van-hanh" data-t="van-hanh">Vận hành</a>
     <a href="#cong-viec" data-t="cong-viec">Công việc<span class="badge" id="navBadge" hidden></span></a>
   </nav>
+  <div class="nmenu" id="navMenu" role="menu" hidden>
+    <a href="#cua-hang" data-t="cua-hang" role="menuitem">Cửa hàng</a>
+    <a href="#nhan-vien" data-t="nhan-vien" role="menuitem">Nhân viên</a>
+  </div>
   <main id="main"></main>
 </div>
 </div>
@@ -177,7 +181,7 @@
 
     ['js/backend.js', 'js/app.js'].forEach((src) => {
       const s = document.createElement('script');
-      s.src = src + '?v=20261216b'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
+      s.src = src + '?v=20261218f'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
       s.async = false;
       document.body.appendChild(s);
     });
