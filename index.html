@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Điều hành khu vực</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261218g">
+<link rel="stylesheet" href="css/style.css?v=20261218h">
 <style>
   .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
   .auth-gate[hidden]{display:none}
@@ -132,19 +132,23 @@
       <label>File Excel (.xlsx)<input type="file" id="updFile" accept=".xlsx,.xlsm"></label>
       <label>Số liệu đến hết ngày<input type="date" id="updDate"></label>
     </div>
-    <p class="sub2" style="margin:10px 0 0">Doanh số: file có sheet BẢNG CHÍNH, mỗi cửa hàng một dòng, dòng "Team ..." nằm ngay dưới các cửa hàng của team đó. Nhân viên: file KẾT QUẢ LÀM VIỆC NGÀY có sheet Data. Trang tự nhận biết loại file.</p>
+    <p class="sub2" style="margin:10px 0 0">Doanh số: file có sheet BẢNG CHÍNH, mỗi cửa hàng một dòng, dòng "Team ..." nằm ngay dưới các cửa hàng của team đó. Nhân viên: file KẾT QUẢ LÀM VIỆC NGÀY có sheet Data. Đơn hàng: file DỮ LIỆU ĐƠN HÀNG có các cột Transaction No., Store No., Date, Time, Payment. Trang tự nhận biết loại file.</p>
     <div id="updMsg" class="sub2" style="margin:10px 0" aria-live="polite"></div>
     <div class="acts"><button class="btn" id="updGo" type="button" disabled>Lưu số liệu mới</button><button class="btn ghost" id="updCancel" type="button">Đóng</button></div>
   </section>
   <nav id="nav" aria-label="Mục chính">
     <a href="#tong-quan" data-t="tong-quan">Tổng quan</a>
     <button type="button" class="ngb" id="navSales" aria-haspopup="true" aria-expanded="false" aria-controls="navMenu">Doanh số <span aria-hidden="true">▾</span></button>
-    <a href="#van-hanh" data-t="van-hanh">Vận hành</a>
+    <button type="button" class="ngb" id="navOps" aria-haspopup="true" aria-expanded="false" aria-controls="navMenuOps">Vận hành <span aria-hidden="true">▾</span></button>
     <a href="#cong-viec" data-t="cong-viec">Công việc<span class="badge" id="navBadge" hidden></span></a>
   </nav>
   <div class="nmenu" id="navMenu" role="menu" hidden>
     <a href="#cua-hang" data-t="cua-hang" role="menuitem">Cửa hàng</a>
     <a href="#nhan-vien" data-t="nhan-vien" role="menuitem">Nhân viên</a>
+  </div>
+  <div class="nmenu" id="navMenuOps" role="menu" hidden>
+    <a href="#van-hanh-lich-lam-viec" data-t="van-hanh" data-sub="lich-lam-viec" role="menuitem">Lịch làm việc QLCH</a>
+    <a href="#van-hanh-du-lieu-don-hang" data-t="van-hanh" data-sub="du-lieu-don-hang" role="menuitem">Dữ liệu đơn hàng</a>
   </div>
   <main id="main"></main>
 </div>
@@ -181,7 +185,7 @@
 
     ['js/backend.js', 'js/app.js'].forEach((src) => {
       const s = document.createElement('script');
-      s.src = src + '?v=20261218g'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
+      s.src = src + '?v=20261218h'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
       s.async = false;
       document.body.appendChild(s);
     });
