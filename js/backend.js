@@ -352,6 +352,24 @@
       return { docs: rdocs, error: null };
     }
 
+    if (col === "orders") {
+      var oseen = {}, odocs = [], now0 = new Date();
+      for (var mi = 0; mi < 4; mi++) {
+        var md = new Date(now0.getFullYear(), now0.getMonth() - mi, 1);
+        var mk = md.getFullYear() + "-" + ("0" + (md.getMonth() + 1)).slice(-2);
+        var oq = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", "orders/%-" + mk).order("created_at", { ascending: false }).limit(300);
+        if (oq.error) { if (!odocs.length && mi === 3) return { docs: [], error: oq.error }; continue; }
+        (oq.data || []).forEach(function (row) {
+          var act = String(row.action_type || "");
+          if (oseen[act]) return;
+          oseen[act] = true;
+          var po = parseDetails(row.details);
+          if (po) odocs.push({ id: act.slice("orders/".length), data: function () { return po; } });
+        });
+      }
+      return { docs: odocs, error: null };
+    }
+
     if (col === "roster") {
       var rrows = [];
       var rr = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", "roster/%").order("created_at", { ascending: false }).limit(1000);
@@ -579,6 +597,9 @@
         if (col === "roster") {
           await notifyCollection("roster");
         }
+        if (col === "orders") {
+          await notifyCollection("orders");
+        }
         if (col === "report") {
           await notifyCollection("report");
           await notifyDoc(fullPath, false);
@@ -665,13 +686,16 @@
 
   /* Tự làm mới dữ liệu để ASM thấy cập nhật của quản lý cửa hàng mà không cần bấm F5.
      Cứ 10 giây (khi tab đang mở) và mỗi lần quay lại tab, tải lại dữ liệu và chỉ cập nhật màn hình khi có thay đổi. */
-  var refreshing = false;
+  var refreshing = false, lastOrdersPoll = 0;
   async function refreshAll() {
     if (refreshing) return;
     refreshing = true;
     try {
       var cols = Object.keys(collectionListeners);
-      for (var i = 0; i < cols.length; i++) await notifyCollection(cols[i], true);
+      for (var i = 0; i < cols.length; i++) {
+        if (cols[i] === "orders") { if (Date.now() - lastOrdersPoll < 60000) continue; lastOrdersPoll = Date.now(); }
+        await notifyCollection(cols[i], true);
+      }
       var dps = Object.keys(docListeners);
       for (var j = 0; j < dps.length; j++) await notifyDoc(dps[j], true);
     } catch (e) {}
