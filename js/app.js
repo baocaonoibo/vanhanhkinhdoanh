@@ -992,14 +992,15 @@ function roStores(){
   });
 }
 function roDays(ws,code){var a=(ROST.cells[ws]&&ROST.cells[ws][code])||[];var o=[];for(var i=0;i<7;i++)o.push(a[i]||"");return o;}
-function roCan(code){return canEdit||(String(code)===String(myStore)&&!!myStore);}
+function roMine(code){if(canEdit)return false;if(inScope(code))return true;var o=(typeof ownSt!=="undefined"&&ownSt)||myStore;return !!o&&String(code)===String(o);}
+function roCan(code){return canEdit||roMine(code);}
 function vVanHanh(){
   if(sub==="lich-lam-viec")return vRoster();
-  return '<div class="cols"><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a></div>';
+  return '<div class="cols"><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc QLCH</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a></div>';
 }
 function vRoster(){
   if(!rostWeek)rostWeek=roNext();
-  var h='<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Lịch làm việc</h2><section class="panel">'
+  var h='<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Lịch làm việc QLCH</h2><section class="panel">'
    +'<div class="rtool"><button type="button" class="btn ghost" data-ro="prev">‹ Tuần trước</button><strong id="roLbl"></strong><button type="button" class="btn ghost" data-ro="next">Tuần sau ›</button><button type="button" class="btn ghost" data-ro="auto">Tuần kế tiếp</button>'
    +(canEdit?'<label class="rodate">Ngày phân ca <input type="date" id="roDate"></label>':'')+'</div>'
    +'<p class="rohint">'+(canEdit?'ASM chọn ngày phân ca để chuyển tuần và chỉnh sửa ca của mọi cửa hàng. Dưới mã cửa hàng là số ngày đã đăng ký.':'Chọn ca cho từng ngày ở cột cửa hàng của bạn. Hệ thống tự lưu sau mỗi lần chọn.')+'</p>'
@@ -1016,14 +1017,14 @@ function fillRoster(){
   var di=document.getElementById("roDate");if(di)di.value=ws;
   var t='<table class="rt"><thead><tr><th>'+(nar?"Ngày":"Thứ")+'</th>';
   st.forEach(function(s){
-    t+='<th class="'+(String(s.id)===String(myStore)&&!canEdit?"mine":"")+'"><b>'+(nar?esc(String(s.id).slice(0,2))+'<br>'+esc(String(s.id).slice(2)):esc(s.id))+'</b><span class="roc" id="roc-'+s.id+'"></span></th>';
+    t+='<th class="'+(roMine(s.id)?"mine":"")+'"><b>'+(nar?esc(String(s.id).slice(0,2))+'<br>'+esc(String(s.id).slice(2)):esc(s.id))+'</b><span class="roc" id="roc-'+s.id+'"></span></th>';
   });
   t+='</tr></thead><tbody>';
   for(var i=0;i<7;i++){
     var dd=roParse(roAdd(ws,i));
     t+='<tr><th class="rd">'+(nar?(i===6?"CN":"T"+(i+2)):RO_DOW[i])+'<small>'+roDm(dd)+'</small></th>';
     st.forEach(function(s){
-      var v=roDays(ws,s.id)[i],mine=String(s.id)===String(myStore)&&!canEdit;
+      var v=roDays(ws,s.id)[i],mine=roMine(s.id);
       if(roCan(s.id)){
         var o='<option value="">—</option>';RO_SH.forEach(function(x){o+='<option value="'+x+'"'+(x===v?" selected":"")+'>'+roLab(x)+'</option>';});
         t+='<td class="'+(mine?"mine":"")+'"><select class="rosel '+(v?"s-"+RO_CLS[v]:"")+'" data-s="'+s.id+'" data-d="'+i+'" aria-label="'+RO_DOW[i]+' '+s.id+'">'+o+'</select></td>';
