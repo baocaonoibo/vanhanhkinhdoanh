@@ -352,6 +352,25 @@
       return { docs: rdocs, error: null };
     }
 
+    if (col === "roster") {
+      var rrows = [];
+      var rr = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", "roster/%").order("created_at", { ascending: false }).limit(1000);
+      if (rr.error) return { docs: [], error: rr.error };
+      rrows = rr.data || [];
+      var rc = await sb.from("activity_logs").select("action_type, details, created_at").eq("action_type", "roster/config").order("created_at", { ascending: false }).limit(1);
+      if (!rc.error && rc.data && rc.data.length) rrows = rrows.concat(rc.data);
+      var seenR = {}, rdocsR = [];
+      rrows.forEach(function (row) {
+        var act = String(row.action_type || "");
+        if (seenR[act]) return;
+        seenR[act] = true;
+        var pr = parseDetails(row.details);
+        if (!pr) return;
+        rdocsR.push({ id: act.slice("roster/".length), data: function () { return pr; } });
+      });
+      return { docs: rdocsR, error: null };
+    }
+
     if (col === "perms") {
       var rp = await sb.from("profiles").select("id, full_name, role, store_id, stores(store_code)");
       if (rp.error) return { docs: [], error: rp.error };
@@ -365,7 +384,7 @@
             return {
               uid: p.id,
               stores: sc ? [String(sc)] : [],
-              tabs: ["tong-quan", "cua-hang", "nhan-vien", "cong-viec"],
+              tabs: ["tong-quan", "cua-hang", "nhan-vien", "van-hanh", "cong-viec"],
               complete: true,
               note: p.full_name || ""
             };
@@ -556,6 +575,9 @@
           };
           var rl2 = await sb.from("activity_logs").insert(retryRow);
           if (rl2.error) throw rl2.error;
+        }
+        if (col === "roster") {
+          await notifyCollection("roster");
         }
         if (col === "report") {
           await notifyCollection("report");
