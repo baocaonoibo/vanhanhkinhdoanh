@@ -31,8 +31,10 @@ var STATUS={moi:"Mới",dang:"Đang làm",xong:"Hoàn thành"};
 var PRI={cao:"Ưu tiên cao",tb:"Bình thường",thap:"Thấp"};
 var tasks=[], tasksState="loading", db=null, canEdit=false, tab="tong-quan", sub="";
 var myStore=ls("store")||"";
-var doStore=ls("do")||"",comps={},editId="";
-var DEF_TABS=["tong-quan","cua-hang","nhan-vien","cong-viec"],PERMDEF={tabs:DEF_TABS.slice(),stores:"all",complete:true};
+var doStore=ls("do")||"",comps={},editId="",doSel={},ownSt="";
+/* Cửa hàng đang chọn ở từng công việc: mỗi việc độc lập. Mặc định "Chọn cửa hàng" cho cả ASM và QLCH. */
+function selFor(t){if(t.store!=="all")return t.store;if(doSel[t.id]!==undefined)return doSel[t.id];return "";}
+var DEF_TABS=["tong-quan","cua-hang","nhan-vien","van-hanh","cong-viec"],PERMDEF={tabs:DEF_TABS.slice(),stores:"all",complete:true};
 var permDocs={},permDefault=null,myUid="",permReady=false,userNs=null,realAdmin=false,viewAs="",modeNames={};
 function myPerm(){if(canEdit)return {tabs:DEF_TABS,stores:"all",complete:true};var id=viewAs==="default"?"":(viewAs||myUid);return (id&&permDocs[id])||permDefault||PERMDEF;}
 function allowedTab(t){if(t==="phan-quyen")return canEdit;var p=myPerm();return (p.tabs||[]).indexOf(t)>=0;}
@@ -134,7 +136,7 @@ function atLabel(t,sid,key){
 function storeChips(t){
   var tg=targets(t).filter(inScope),k=compKey(t),d=effDue(t),now=new Date(),over=!!d&&(d+"T"+(t.dueTime||"23:59"))<(dstr(now)+"T"+pad(now.getHours())+":"+pad(now.getMinutes()));
   var byId={};STORES.forEach(function(x){byId[x.id]=x;});
-  var sel=(t.store==="all")?(doStore||myStore):t.store;
+  var sel=selFor(t);
   var h='<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
   tg.slice().sort(function(a,b){return +a-+b;}).forEach(function(sid){
     var done=isDoneAt(t,sid,k),lt=done&&doneLateAt(t,sid,k),c,mk,txt;
@@ -205,7 +207,9 @@ async function openRoleMenu(){
   m.innerHTML=h;m.hidden=false;document.getElementById("role").setAttribute("aria-expanded","true");
 }
 function applyNav(){
-  document.querySelectorAll("#nav a[data-t]").forEach(function(a){a.hidden=!allowedTab(a.dataset.t);});
+  document.querySelectorAll("#nav a[data-t],#navMenu a[data-t]").forEach(function(a){a.hidden=!allowedTab(a.dataset.t);});
+  document.getElementById("navSales").hidden=!(allowedTab("cua-hang")||allowedTab("nhan-vien"));
+  if(typeof closeNavMenu==="function")closeNavMenu();
   document.getElementById("nav").hidden=(tab==="phan-quyen");
   document.getElementById("navPerm").hidden=!canEdit;
   document.getElementById("shell").classList.toggle("norail",!canEdit);
@@ -214,7 +218,7 @@ function applyNav(){
   hm.setAttribute("aria-current",tab==="phan-quyen"?"false":"page");
   document.getElementById("navPerm").setAttribute("aria-current",tab==="phan-quyen"?"page":"false");
 }
-var TAB_NAMES={"tong-quan":"Tổng quan","cua-hang":"Cửa hàng","nhan-vien":"Nhân viên","cong-viec":"Công việc"};
+var TAB_NAMES={"tong-quan":"Tổng quan","cua-hang":"Cửa hàng","nhan-vien":"Nhân viên","van-hanh":"Vận hành","cong-viec":"Công việc"};
 function vPerm(){
   return '<h2 class="ptitle">Phân quyền</h2>'
    +'<section class="panel"><h2>Quản lý cửa hàng được xem và làm gì</h2><p class="sub2" style="margin:0">ASM luôn có đủ quyền. Mỗi người được chọn cửa hàng phụ trách, các mục được xem và có được đánh dấu hoàn thành công việc hay không. Người chưa có tên trong danh sách dùng quyền mặc định. Phân quyền này quyết định những gì trang hiển thị cho từng người. Muốn chặn hẳn người nào đó mở trang, anh bỏ họ khỏi mục Chia sẻ của Claude.</p></section>'
@@ -550,9 +554,9 @@ function fillTasks(){
   if(!list.length){el.innerHTML='<div class="empty">'+(canEdit?"Không có công việc nào khớp bộ lọc. Chọn \"Tất cả công việc\" để xem toàn bộ.":"Không có công việc nào khớp bộ lọc. Chọn \"Tất cả công việc\" để xem toàn bộ.")+'</div>';return;}
   var h="";
   list.forEach(function(t){
-    var s=byId[t.store],late=isLate(t),tot=targets(t).length,dn=doneCount(t),sel=t.store==="all"?(doStore||myStore):t.store,
+    var s=byId[t.store],late=isLate(t),tot=targets(t).length,dn=doneCount(t),sel=selFor(t),
         isDone=(sel==="__all"&&canEdit)?taskDone(t):isDoneAt(t,sel,compKey(t));
-    h+='<div class="task"><div class="h"><strong>'+esc(t.title)+'</strong><span class="meta">'
+    h+='<div class="task" data-id="'+esc(t.id)+'"><div class="h"><strong>'+esc(t.title)+'</strong><span class="meta">'
      +'<span class="pill '+(dn>=tot?"good":dn?"warn":"mute")+'">'+dn+'/'+tot+' cửa hàng hoàn thành</span>'
      +'<span class="pill '+(t.priority==="cao"?"bad":t.priority==="thap"?"mute":"acc")+'">'+esc(PRI[t.priority]||"Bình thường")+'</span>'
      +(late?'<span class="pill bad">Quá hạn</span>':(lateDoneCount(t)?'<span class="pill warn">Hoàn thành trễ'+(targets(t).length>1?' ('+lateDoneCount(t)+')':'')+'</span>':""))+'</span></div>'
@@ -948,10 +952,12 @@ function render(){
   applyNav();
   if(!permReady&&!canEdit){main.innerHTML='<div class="empty">Đang kiểm tra quyền truy cập…</div>';return;}
   if(tab==="none"){main.innerHTML='<section class="panel"><h2>Chưa có quyền truy cập</h2><div class="empty">Bạn chưa được cấp quyền xem mục nào. Liên hệ ASM để được phân quyền.</div></section>';return;}
-  document.querySelectorAll("#nav a").forEach(function(a){a.setAttribute("aria-current",a.dataset.t===tab?"page":"false");});
-  if(tab==="cua-hang")h=vStores(); else if(tab==="nhan-vien")h=vStaff(); else if(tab==="cong-viec")h=vTasks(); else if(tab==="phan-quyen")h=vPerm(); else h=vOverview();
+  document.querySelectorAll("#nav a,#navMenu a").forEach(function(a){a.setAttribute("aria-current",a.dataset.t===tab?"page":"false");});
+  document.getElementById("navSales").setAttribute("aria-current",(tab==="cua-hang"||tab==="nhan-vien")?"page":"false");
+  if(tab==="cua-hang")h=vStores(); else if(tab==="nhan-vien")h=vStaff(); else if(tab==="van-hanh")h=vVanHanh(); else if(tab==="cong-viec")h=vTasks(); else if(tab==="phan-quyen")h=vPerm(); else h=vOverview();
   main.innerHTML=h;
   var cur=document.querySelector("#nav a[aria-current=\"page\"]");if(cur&&cur.parentNode.scrollWidth>cur.parentNode.clientWidth)cur.parentNode.scrollLeft=cur.offsetLeft;
+  if(tab==="van-hanh"&&sub==="lich-lam-viec")fillRoster();
   if(tab==="nhan-vien")bindStaff();
   if(tab==="phan-quyen")fillPerm();
   if(tab==="cua-hang"){fillStores();document.getElementById("tf0").addEventListener("change",fillStores);}
@@ -967,10 +973,115 @@ function render(){
     if(f&&editId)fillForm();
   }
 }
+/* ===== Vận hành: Lịch làm việc (QLCH đăng ký ca, ASM chỉnh sửa) ===== */
+var ROST={cfg:{},cells:{}},rostWeek="";
+var RO_SH=["Sáng","Chiều","Gãy","Full","OFF"],RO_CLS={"Sáng":"sa","Chiều":"ch","Gãy":"ga","Full":"fu","OFF":"of"};
+var RO_MGR={"10022":"Thúy Quỳnh","10027":"Lê Quỳnh","10051":"Diệu Linh","10056":"Thu Hà","10068":"Thu Vân","10089":"Hương Trà","10092":"Kiều Ngân","10093":"Trần Huế","10095":"Bảo Ngân","18001":"Bùi Phượng","20001":"Bích Ngọc"};
+var RO_DOW=["Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7","Chủ Nhật"];
+function roYmd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function roParse(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2],12);}
+function roMon(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;}
+/* Tuần mặc định: thứ 2 kế tiếp so với hôm nay (hôm nay là thứ 2 thì lấy thứ 2 tuần sau) */
+function roNext(){var t=new Date(),x=new Date(t.getFullYear(),t.getMonth(),t.getDate(),12);x.setDate(x.getDate()+7-((x.getDay()+6)%7));return roYmd(x);}
+function roAdd(ws,n){var d=roParse(ws);d.setDate(d.getDate()+n);return roYmd(d);}
+function roDm(d){return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2);}
+function roStores(){
+  return STORES.slice().sort(function(a,b){return +a.id-+b.id;}).map(function(s){
+    var c=ROST.cfg[s.id]||{};
+    return {id:s.id,name:(c.name!==undefined&&c.name!=="")?c.name:s.n,mgr:c.mgr!==undefined?c.mgr:(RO_MGR[s.id]||"")};
+  });
+}
+function roDays(ws,code){var a=(ROST.cells[ws]&&ROST.cells[ws][code])||[];var o=[];for(var i=0;i<7;i++)o.push(a[i]||"");return o;}
+function roCan(code){return canEdit||(String(code)===String(myStore)&&!!myStore);}
+function vVanHanh(){
+  if(sub==="lich-lam-viec")return vRoster();
+  return '<div class="cols"><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a></div>';
+}
+function vRoster(){
+  if(!rostWeek)rostWeek=roNext();
+  var h='<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Lịch làm việc</h2><section class="panel">'
+   +'<div class="rtool"><button type="button" class="btn ghost" data-ro="prev">‹ Tuần trước</button><strong id="roLbl"></strong><button type="button" class="btn ghost" data-ro="next">Tuần sau ›</button><button type="button" class="btn ghost" data-ro="auto">Tuần kế tiếp</button>'
+   +(canEdit?'<label class="rodate">Ngày phân ca <input type="date" id="roDate"></label>':'')+'</div>'
+   +'<p class="rohint">'+(canEdit?'ASM chọn ngày phân ca để chuyển tuần và chỉnh sửa ca của mọi cửa hàng. Dưới mã cửa hàng là số ngày đã đăng ký.':'Chọn ca cho từng ngày ở cột cửa hàng của bạn. Hệ thống tự lưu sau mỗi lần chọn.')+'</p>'
+   +'<div class="rost" id="roBody"></div></section>';
+  return h;
+}
+function roNar(){return window.innerWidth<=760;}
+var RO_SHORT={"Sáng":"S","Chiều":"C","Gãy":"G","Full":"F","OFF":"OFF"};
+function roLab(v){return roNar()?RO_SHORT[v]:v;}
+function fillRoster(){
+  var body=document.getElementById("roBody");if(!body)return;
+  var ws=rostWeek,end=roParse(roAdd(ws,6)),st=roStores(),nar=roNar();
+  var lb=document.getElementById("roLbl");if(lb)lb.textContent="Tuần "+roDm(roParse(ws))+" – "+roDm(end)+"/"+end.getFullYear();
+  var di=document.getElementById("roDate");if(di)di.value=ws;
+  var t='<table class="rt"><thead><tr><th>'+(nar?"Ngày":"Thứ")+'</th>';
+  st.forEach(function(s){
+    t+='<th class="'+(String(s.id)===String(myStore)&&!canEdit?"mine":"")+'"><b>'+(nar?esc(String(s.id).slice(0,2))+'<br>'+esc(String(s.id).slice(2)):esc(s.id))+'</b><span class="roc" id="roc-'+s.id+'"></span></th>';
+  });
+  t+='</tr></thead><tbody>';
+  for(var i=0;i<7;i++){
+    var dd=roParse(roAdd(ws,i));
+    t+='<tr><th class="rd">'+(nar?(i===6?"CN":"T"+(i+2)):RO_DOW[i])+'<small>'+roDm(dd)+'</small></th>';
+    st.forEach(function(s){
+      var v=roDays(ws,s.id)[i],mine=String(s.id)===String(myStore)&&!canEdit;
+      if(roCan(s.id)){
+        var o='<option value="">—</option>';RO_SH.forEach(function(x){o+='<option value="'+x+'"'+(x===v?" selected":"")+'>'+roLab(x)+'</option>';});
+        t+='<td class="'+(mine?"mine":"")+'"><select class="rosel '+(v?"s-"+RO_CLS[v]:"")+'" data-s="'+s.id+'" data-d="'+i+'" aria-label="'+RO_DOW[i]+' '+s.id+'">'+o+'</select></td>';
+      }else{
+        t+='<td class="'+(mine?"mine":"")+'">'+(v?'<span class="rochip s-'+RO_CLS[v]+'">'+roLab(v)+'</span>':'<span class="rochip">–</span>')+'</td>';
+      }
+    });
+    t+='</tr>';
+  }
+  body.innerHTML=t+'</tbody></table><p class="rolg">S = Sáng · C = Chiều · G = Gãy · F = Full · OFF = nghỉ</p>';
+  st.forEach(function(s){roCount(s.id);});
+}
+function roCount(code){var e=document.getElementById("roc-"+code);if(!e)return;var n=roDays(rostWeek,code).filter(function(x){return x;}).length;e.textContent=n+"/7";e.className="roc"+(n===7?" full":"");}
+function roSaveCell(code,d,val){
+  var ws=rostWeek,days=roDays(ws,code);days[d]=val;
+  (ROST.cells[ws]=ROST.cells[ws]||{})[code]=days;
+  roCount(code);
+  if(!db){toast("Chưa kết nối dữ liệu, chưa lưu được");return;}
+  db.doc("roster/w-"+ws+"-"+code).set({week:ws,store:code,days:days,by:myUid,at:new Date().toISOString()})
+   .then(function(){toast("Đã lưu lịch làm việc",1500);})
+   .catch(function(){toast("Không lưu được, anh/chị thử lại nhé",4000);});
+}
+function roSaveCfg(code,f,val){
+  var c=ROST.cfg[code]=Object.assign({},ROST.cfg[code]);c[f]=val;
+  if(!db||!canEdit)return;
+  db.doc("roster/config").set({stores:ROST.cfg,by:myUid,at:new Date().toISOString()})
+   .then(function(){toast("Đã lưu",1500);})
+   .catch(function(){toast("Không lưu được, thử lại nhé",4000);});
+}
+window.addEventListener("resize",function(){if(tab==="van-hanh"&&sub==="lich-lam-viec"&&document.getElementById("roBody")){var a=document.activeElement;if(!(a&&a.classList&&a.classList.contains("rosel"))){var n=roNar();if(roNar._p!==n){roNar._p=n;fillRoster();}}}});
+function roGo(ws){rostWeek=ws;fillRoster();}
+document.addEventListener("change",function(e){
+  var t=e.target;if(!t||!t.classList)return;
+  if(t.classList.contains("rosel")){
+    t.className="rosel"+(t.value?" s-"+RO_CLS[t.value]:"");
+    var c=t.getAttribute("data-s");if(roCan(c))roSaveCell(c,+t.getAttribute("data-d"),t.value);
+  }else if(t.classList.contains("roin")&&canEdit){roSaveCfg(t.getAttribute("data-s"),t.getAttribute("data-f"),t.value.trim());}
+  else if(t.id==="roDate"&&canEdit&&t.value){roGo(roYmd(roMon(roParse(t.value))));}
+});
+document.addEventListener("click",function(e){
+  var b=e.target.closest&&e.target.closest("button[data-ro]");if(!b)return;
+  var a=b.getAttribute("data-ro");
+  if(a==="prev")roGo(roAdd(rostWeek,-7));else if(a==="next")roGo(roAdd(rostWeek,7));else if(a==="auto")roGo(roNext());
+});
+function roSnap(snap){
+  var cfg={},cells={};
+  snap.docs.forEach(function(d){var c=d.data();if(!c)return;
+    if(d.id==="config"){cfg=c.stores||{};}
+    else if(c.week&&c.store&&Array.isArray(c.days)){(cells[c.week]=cells[c.week]||{})[c.store]=c.days;}
+  });
+  ROST.cfg=cfg;ROST.cells=cells;
+  if(tab==="van-hanh"&&sub==="lich-lam-viec"){var a=document.activeElement;if(!(a&&a.classList&&(a.classList.contains("rosel")||a.classList.contains("roin"))))fillRoster();}
+}
 function route(){
   var t=(location.hash||"").slice(1);sub="";editId="";
-  if(t==="cong-viec-dinh-ki"||t==="cong-viec-phat-sinh"||t==="cong-viec-thong-ke"||t==="cong-viec-lich-su"||t==="cong-viec-rut-gon"){tab="cong-viec";sub=t.slice(10);}
-  else tab=["tong-quan","cua-hang","nhan-vien","cong-viec","phan-quyen"].indexOf(t)>=0?t:"tong-quan";
+  if(t==="van-hanh-lich-lam-viec"){tab="van-hanh";sub="lich-lam-viec";}
+  else if(t==="cong-viec-dinh-ki"||t==="cong-viec-phat-sinh"||t==="cong-viec-thong-ke"||t==="cong-viec-lich-su"||t==="cong-viec-rut-gon"){tab="cong-viec";sub=t.slice(10);}
+  else tab=["tong-quan","cua-hang","nhan-vien","van-hanh","cong-viec","phan-quyen"].indexOf(t)>=0?t:"tong-quan";
   if(permReady&&!allowedTab(tab)){tab=firstAllowed()||"none";sub="";}
   render();
 }
@@ -982,7 +1093,7 @@ document.getElementById("main").addEventListener("change",function(e){
   var msx=e.target.closest&&e.target.closest(".msel");if(msx){msUpdate(msx);return;}
   var pe=e.target.closest&&e.target.closest(".pe");
   if(pe&&canEdit){savePerm(pe.dataset.pid,collectPerm(pe));return;}
-  if(e.target.classList&&e.target.classList.contains("csel")){doStore=e.target.value;ls("do",doStore);fillTasks();}
+  if(e.target.classList&&e.target.classList.contains("csel")){var ctk=e.target.closest(".task");var cid=ctk&&ctk.getAttribute("data-id");if(cid){doSel[cid]=e.target.value;fillTasks();}}
 });
 document.getElementById("main").addEventListener("focusin",function(e){if(e.target.id==="pQ"&&!e.target.value)permSearch();});
 document.addEventListener("click",function(e){
@@ -995,7 +1106,7 @@ document.getElementById("main").addEventListener("click",function(e){
   var b=e.target.closest("button[data-act]"); if(!b)return;
   var act=b.dataset.act,id=b.dataset.id;
   if(act==="done"){var cs=b.closest(".acts").querySelector(".csel"),t0=tasks.filter(function(x){return x.id===id;})[0];var pin=document.getElementById("pf_"+id);toggleDone(id,cs?cs.value:(t0?t0.store:""),pin?pin.value:"");}
-  else if(act==="pickstore"){doStore=b.dataset.store;ls("do",doStore);fillTasks();if(b.dataset.info)toast(b.dataset.info,4500);}
+  else if(act==="pickstore"){doSel[id]=b.dataset.store;fillTasks();if(b.dataset.info)toast(b.dataset.info,4500);}
   else if(act==="chipinfo"){toast(b.dataset.info,4500);}
   else if(act==="del"){
     if(b.dataset.armed){delTask(id);}
@@ -1147,6 +1258,25 @@ $("updGo").addEventListener("click",async function(){
     toast("Đã cập nhật số liệu");$("updPanel").hidden=true;$("updFile").value="";$("updMsg").textContent="";updPending=null;
   }catch(err){toast("Chưa lưu được số liệu. Cần quyền chỉnh sửa trang.");$("updGo").disabled=false;}
 });
+function closeNavMenu(){var m=document.getElementById("navMenu"),b=document.getElementById("navSales");if(m)m.hidden=true;if(b)b.setAttribute("aria-expanded","false");}
+(function(){
+  var b=document.getElementById("navSales"),m=document.getElementById("navMenu");
+  if(!b||!m)return;
+  b.addEventListener("click",function(e){
+    e.stopPropagation();
+    var open=m.hidden;
+    if(!open){closeNavMenu();return;}
+    var r=b.getBoundingClientRect();
+    m.hidden=false;
+    m.style.top=(r.bottom+4)+"px";
+    m.style.left=Math.max(8,Math.min(r.left,window.innerWidth-m.offsetWidth-8))+"px";
+    b.setAttribute("aria-expanded","true");
+  });
+  m.addEventListener("click",function(e){e.stopPropagation();if(e.target.closest("a"))closeNavMenu();});
+  document.addEventListener("click",closeNavMenu);
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeNavMenu();}});
+  window.addEventListener("resize",closeNavMenu);
+})();
 window.addEventListener("hashchange",route);
 route();
 
@@ -1165,7 +1295,7 @@ route();
       viewAs=isAsmRole?"":"default";
       if(!isAsmRole){
         var sc=(authProf.stores&&authProf.stores.store_code)||authProf.store_code||"";
-        if(sc){myStore=String(sc);doStore=String(sc);}
+        if(sc){myStore=String(sc);doStore=String(sc);ownSt=String(sc);}
       }
     }else{
       realAdmin=canEdit;
@@ -1196,6 +1326,7 @@ route();
     try{db.doc("report/current").onSnapshot(function(s){
       if(s&&s.exists){var d=s.data();if(d&&d.stores&&d.stores.length){applyData(d);if(tab==="tong-quan"||tab==="cua-hang")route();}}
     });}catch(e){}
+    try{db.collection("roster").onSnapshot(roSnap,function(){});}catch(er){}
     try{db.collection("perms").onSnapshot(function(snap){
       var m={},df=null;
       snap.docs.forEach(function(d){var c=d.data();if(!c)return;if(d.id==="default")df=c;else m[d.id]=c;});
