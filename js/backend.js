@@ -559,6 +559,7 @@
         }
         if (col === "report") {
           await notifyCollection("report");
+          await notifyDoc(fullPath, false);
         }
       },
       update: async function (data) {
@@ -594,29 +595,50 @@
       onSnapshot: function (cb) {
         var sb = getClient();
         if (!sb) return function () {};
-        (async function () {
-          try {
-            if (col === "report") {
-              var res = await sb
-                .from("activity_logs")
-                .select("details, created_at")
-                .eq("action_type", fullPath)
-                .order("created_at", { ascending: false })
-                .limit(1);
-              if (!res.error && res.data && res.data.length) {
-                var parsed = parseDetails(res.data[0].details);
-                if (parsed) {
-                  cb({ exists: true, data: function () { return parsed; } });
-                  return;
-                }
-              }
-            }
-          } catch (e) {}
-          cb({ exists: false, data: function () { return null; } });
-        })();
-        return function () {};
+        if (!docListeners[fullPath]) docListeners[fullPath] = [];
+        var entry = { cb: cb, col: col };
+        docListeners[fullPath].push(entry);
+        notifyDoc(fullPath, false, [entry]);
+        return function () {
+          var arr = docListeners[fullPath];
+          if (!arr) return;
+          var idx = arr.indexOf(entry);
+          if (idx !== -1) arr.splice(idx, 1);
+        };
       }
     };
+  }
+
+  /* Tài liệu đơn (vd. report/current): tải lại sau khi lưu và khi làm mới tự động */
+  var docListeners = {};
+  var docSigs = {};
+  async function notifyDoc(fullPath, onlyIfChanged, only) {
+    var list = only || docListeners[fullPath];
+    if (!list || !list.length) return;
+    var sb = getClient();
+    if (!sb) return;
+    var col = fullPath.split("/")[0];
+    var parsed = null;
+    try {
+      if (col === "report") {
+        var res = await sb
+          .from("activity_logs")
+          .select("details, created_at")
+          .eq("action_type", fullPath)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (!res.error && res.data && res.data.length) parsed = parseDetails(res.data[0].details);
+      }
+    } catch (e) { parsed = null; }
+    var sig = parsed ? JSON.stringify(parsed) : "";
+    if (onlyIfChanged && docSigs[fullPath] === sig) return;
+    docSigs[fullPath] = sig;
+    list.slice().forEach(function (en) {
+      try {
+        if (parsed) en.cb({ exists: true, data: function () { return parsed; } });
+        else en.cb({ exists: false, data: function () { return null; } });
+      } catch (e) {}
+    });
   }
 
   /* Tự làm mới dữ liệu để ASM thấy cập nhật của quản lý cửa hàng mà không cần bấm F5.
@@ -628,6 +650,8 @@
     try {
       var cols = Object.keys(collectionListeners);
       for (var i = 0; i < cols.length; i++) await notifyCollection(cols[i], true);
+      var dps = Object.keys(docListeners);
+      for (var j = 0; j < dps.length; j++) await notifyDoc(dps[j], true);
     } catch (e) {}
     refreshing = false;
   }
