@@ -1215,7 +1215,7 @@ function fillOrders(){
     h+='<tr class="odtot"><th>Cả ngày</th><td>'+odNum(c.tn)+'</td><td>'+n0(c.aov)+'</td><td>'+n0(c.tp)+'</td></tr>';
   }
   h+='</tbody></table></div><div class="odcs"><div><h3 class="odh3">Số đơn hàng theo giờ</h3>'+odChart(c.h.map(function(x){return x.n;}),function(v){return odNum(v);},"Số đơn hàng theo giờ")+'</div>'
-    +'<div><h3 class="odh3">Giá trị đơn hàng trung bình theo giờ (nghìn đồng)</h3>'+odChart(c.h.map(function(x){return x.aov;}),odK,"Giá trị đơn hàng trung bình theo giờ")+'</div></div>';
+    +'<div><h3 class="odh3">Doanh thu theo giờ</h3>'+odChart(c.h.map(function(x){return x.p;}),odTr,"Doanh thu theo giờ")+'</div></div>';
   el.innerHTML=h;
 }
 document.addEventListener("change",function(e){
