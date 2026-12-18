@@ -334,3 +334,65 @@ select,input[type=text],input[type=date],input[type=time],input[type=email],inpu
 
 .dtime{font-size:12.5px;font-weight:600;color:var(--good);align-self:center}
 .dtime.lt{color:var(--warn)}
+
+nav .ngb{padding:10px 14px;color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;font:inherit;font-weight:600;font-size:13.5px;white-space:nowrap;cursor:pointer}
+nav .ngb:hover{color:var(--fg)}
+nav .ngb[aria-current="page"],nav .ngb[aria-expanded="true"]{color:var(--accent)}
+nav .ngb[aria-current="page"]{border-bottom-color:var(--accent)}
+.nmenu{position:fixed;z-index:70;min-width:170px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:6px;display:flex;flex-direction:column}
+.nmenu[hidden]{display:none!important}
+.nmenu a{padding:10px 12px;border-radius:6px;color:var(--fg);text-decoration:none;font-weight:600;font-size:14px}
+.nmenu a:hover{background:var(--accent-soft)}
+.nmenu a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+@media(max-width:760px){nav .ngb{flex:1 1 auto;padding:12px 4px;font-size:13px}}
+@media(max-width:480px){nav .ngb{padding:10px 6px;font-size:12.5px}}
+
+.rtool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.rtool strong{font-size:15px;padding:0 6px}
+.rodate{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-left:auto}
+.rodate input{padding:6px 8px}
+.rohint{margin:0 0 12px;color:var(--muted);font-size:13px}
+.rost{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table.rt{min-width:0;width:max-content;border-collapse:separate;border-spacing:0}
+.rt th,.rt td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:6px;text-align:center;vertical-align:middle;background:var(--surface);font-size:13px;min-width:112px}
+.rt thead th{vertical-align:top}
+.rt th:first-child{position:sticky;left:0;z-index:2;min-width:88px;text-align:left;font-weight:700}
+.rt th b{display:block;font-size:14px}
+.rt .ron{display:block;color:var(--muted);font-weight:500;font-size:12px;white-space:normal}
+.rt th.rd small{display:block;color:var(--muted);font-weight:500}
+.rt th.mine,.rt td.mine{background:var(--accent-soft)}
+.roin{width:100%;min-width:0;padding:5px 6px;font-size:12.5px;margin-top:4px;text-align:center}
+.roc{display:block;margin-top:4px;font-size:11px;color:var(--muted);font-weight:600}
+.roc.full{color:#1a7f37}
+.rosel{width:100%;min-width:0;padding:7px 4px;font-size:13px;font-weight:600;text-align:center;text-align-last:center}
+.rochip{display:inline-block;min-width:60px;padding:4px 8px;border-radius:12px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.s-sa{background:rgba(255,170,0,.20)!important;color:inherit}
+.s-ch{background:rgba(40,120,255,.18)!important;color:inherit}
+.s-ga{background:rgba(160,80,220,.18)!important;color:inherit}
+.s-fu{background:rgba(30,160,80,.20)!important;color:inherit}
+.s-of{background:rgba(130,130,130,.22)!important;color:inherit}
+@media(max-width:760px){.rodate{margin-left:0}.rt th,.rt td{min-width:104px}.rosel{font-size:16px;padding:9px 2px}}
+
+.rost{overflow-x:auto}
+table.rt{width:100%;table-layout:fixed}
+.rt th,.rt td{min-width:0;padding:5px 2px}
+.rt th:first-child{position:static;width:78px;min-width:0}
+.rt thead th{font-size:13px;vertical-align:middle}
+.rt th b{display:inline;font-size:13px}
+.rt .roc{margin-top:2px;font-size:10.5px}
+.rosel{padding:6px 0;font-size:13px;appearance:none;-webkit-appearance:none;background-image:none;border-radius:6px}
+.rochip{min-width:0;padding:4px 6px}
+.rolg{display:none;margin:8px 0 0;color:var(--muted);font-size:12px}
+@media(max-width:760px){
+ .rt th:first-child{width:34px;padding:5px 1px}
+ .rt th,.rt td{padding:4px 0}
+ .rt th.rd{font-size:10px}
+ .rt th b{line-height:1.15;font-size:10.5px}
+ .rt thead th,.rt th b{font-size:10px;letter-spacing:-.2px}
+ .rt th.rd{font-size:11px;text-transform:none}
+ .rt th.rd small{font-size:9.5px}
+ .rt .roc{font-size:9.5px}
+ .rosel{font-size:11px!important;font-weight:700;padding:9px 0}
+ .rochip{font-size:11px;padding:4px 0;display:block;border-radius:6px}
+ .rolg{display:block}
+}
