@@ -765,6 +765,7 @@ function calcStats(){
   list.forEach(function(r){all.tot+=r.tot;all.done+=r.done;all.late+=r.late;all.dl+=r.dl;});
   return {list:list,all:all};
 }
+var tsSort={k:"",d:-1};
 function vStats(){
   return '<div style="margin-bottom:6px"><a class="back" href="#cong-viec">← Công việc</a></div><h2 class="ptitle">Thống kê hiệu suất công việc</h2>'
    +'<section class="panel"><div class="filters"><label>Từ ngày<input type="date" id="tsFrom"></label><label>Đến ngày<input type="date" id="tsTo"></label>'
@@ -775,6 +776,7 @@ function vStats(){
 function bindStats(){
   var today=dstr(new Date());
   if(!tsF.from||!tsF.to){tsF.from=today;tsF.to=today;}
+  $("tsBody").addEventListener("click",function(e){var b=e.target.closest("button[data-sk]");if(!b)return;var k=b.dataset.sk;if(tsSort.k===k)tsSort.d=-tsSort.d;else{tsSort.k=k;tsSort.d=(k==="id")?1:-1;}fillStats();});
   function put(){$("tsFrom").value=tsF.from;$("tsTo").value=tsF.to;$("tsKind").value=tsF.kind;$("tsFrom").max=today;$("tsTo").max=today;fillStats();}
   $("tsFrom").addEventListener("change",function(e){tsF.from=e.target.value||today;if(tsF.from>tsF.to){tsF.to=tsF.from;$("tsTo").value=tsF.to;}fillStats();});
   $("tsTo").addEventListener("change",function(e){tsF.to=e.target.value||today;if(tsF.to<tsF.from){tsF.from=tsF.to;$("tsFrom").value=tsF.from;}fillStats();});
@@ -800,10 +802,13 @@ function fillStats(){
   var h='<div class="lbl" style="margin-bottom:10px">'+esc(span)+'</div><div class="kp">'
    +kpi("Toàn khu vực",ratePill(a))+kpi("Tổng việc",n0(a.tot))+kpi("Hoàn thành",n0(a.done))+kpi("Chưa hoàn thành",n0(a.tot-a.done))+kpi("Đúng hạn",ratePill2(a))+kpi("Đã trễ",'<span class="'+(a.late?"dn":"up")+'">'+n0(a.late)+'</span>')+'</div>';
   if(!a.tot){el.innerHTML=h+'<div class="empty">Không có công việc nào đến hạn trong khoảng thời gian này.</div>';return;}
-  h+='<div class="tw"><table class="t2" style="min-width:720px"><thead><tr><th>Cửa hàng</th><th class="r">Tổng việc</th><th class="r">Hoàn thành</th><th class="r">Chưa hoàn thành</th><th class="r">Đã trễ</th><th class="r">Tỷ lệ hoàn thành</th><th class="r">Tỷ lệ đúng hạn</th></tr></thead><tbody>';
+  function sv(r,k){if(k==="id")return parseInt(r.id,10)||0;if(k==="tot")return r.tot;if(k==="done")return r.done;if(k==="und")return r.tot-r.done;if(k==="late")return r.late;if(k==="rate")return r.tot?r.done/r.tot:-1;if(k==="ot")return r.tot?(r.done-r.dl)/r.tot:-1;return 0;}
+  function thS(k,lb,cls){var on=tsSort.k===k;return '<th'+(cls?' class="'+cls+'"':"")+' aria-sort="'+(on?(tsSort.d<0?"descending":"ascending"):"none")+'"><button type="button" class="sbtn" data-sk="'+k+'" title="Bấm để sắp xếp">'+lb+'<i>'+(on?(tsSort.d<0?"▼":"▲"):"↕")+'</i></button></th>';}
+  var lst=st.list.slice();if(tsSort.k)lst.sort(function(x,y){var d=(sv(x,tsSort.k)-sv(y,tsSort.k))*tsSort.d;return d||(sv(x,"id")-sv(y,"id"));});
+  h+='<div class="tw"><table class="t2" style="min-width:720px"><thead><tr>'+thS("id","Cửa hàng","")+thS("tot","Tổng việc","r")+thS("done","Hoàn thành","r")+thS("und","Chưa hoàn thành","r")+thS("late","Đã trễ","r")+thS("rate","Tỷ lệ hoàn thành","r")+thS("ot","Tỷ lệ đúng hạn","r")+'</tr></thead><tbody>';
   function row(name,r,b){return '<tr'+(b?' style="font-weight:700"':"")+'><td>'+name+'</td><td class="r num">'+n0(r.tot)+'</td><td class="r num">'+n0(r.done)+'</td><td class="r num">'+n0(r.tot-r.done)+'</td><td class="r num '+(r.late?"dn":"")+'">'+n0(r.late)+'</td><td class="r">'+ratePill(r)+'</td><td class="r">'+ratePill2(r)+'</td></tr>';}
   h+=row("Toàn khu vực",a,true);
-  st.list.forEach(function(r){h+=row(esc(r.id+" - "+r.n),r,false);});
+  lst.forEach(function(r){h+=row(esc(r.id+" - "+r.n),r,false);});
   h+='</tbody></table></div><div class="sub2" style="margin-top:10px">Mỗi lần đến hạn của một công việc tính là một việc cho từng cửa hàng được giao. "Chưa hoàn thành" gồm cả việc đã trễ. "Đã trễ" gồm việc quá hạn chưa xong và việc đã hoàn thành nhưng sau giờ hạn; "Tỷ lệ đúng hạn" chỉ tính việc hoàn thành trước hạn. Việc chưa tới hạn trong ngày vẫn tính là chưa hoàn thành.</div>';
   el.innerHTML=h;
 }
