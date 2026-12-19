@@ -1349,11 +1349,12 @@ function parseSheet(X,buf){
 }
 setSub();
 $("updDate").value=TODAY;
-$("updBtn").addEventListener("click",function(){var p=$("updPanel");p.hidden=!p.hidden;});
+$("updBtn").addEventListener("click",function(){var p=$("updPanel");p.hidden=!p.hidden;if(!p.hidden)updMemShow();});
 $("updCancel").addEventListener("click",function(){$("updPanel").hidden=true;});
-$("updFile").addEventListener("change",async function(e){
+$("updFile").addEventListener("change",function(e){updProcess(e.target.files[0]);});
+async function updProcess(f){
   updPending=null;$("updGo").disabled=true;
-  var f=e.target.files[0],m=$("updMsg");
+  var m=$("updMsg");
   if(!f){m.textContent="";return;}
   m.textContent="Đang đọc file…";
   try{
@@ -1398,8 +1399,8 @@ $("updFile").addEventListener("change",async function(e){
     if(d.d1Found&&d.d1Total!=null&&Math.abs(d.d1Total-d1sum)>1)msg+=" Lưu ý: tổng D-1 khác dòng TỔNG KHU VỰC của sheet ("+money(d.d1Total)+"), anh kiểm tra lại.";
     d.fileName=f.name;updPending=d;m.textContent=msg;$("updGo").disabled=false;
   }catch(err){m.textContent="Không đọc được file. Kiểm tra mạng, dùng file .xlsx rồi thử lại.";}
-});
-$("updGo").addEventListener("click",async function(){
+}
+async function updSave(){
   if(!updPending||!db){toast("Chưa lưu được. Cần đăng nhập.");return;}
   if(updPending.kind==="orders"){
     var odp=updPending;$("updGo").disabled=true;
@@ -1428,6 +1429,76 @@ $("updGo").addEventListener("click",async function(){
     await db.doc("report/current").set(obj);
     toast("Đã cập nhật số liệu");$("updPanel").hidden=true;$("updFile").value="";$("updMsg").textContent="";updPending=null;
   }catch(err){toast("Chưa lưu được số liệu. Cần quyền chỉnh sửa trang.");$("updGo").disabled=false;}
+}
+$("updGo").addEventListener("click",updSave);
+/* ===== Nhớ file đã chọn để "Làm mới dữ liệu cũ" (Chrome/Edge trên máy tính) ===== */
+var UPD_LB={report:"Doanh số",staff:"Nhân viên",orders:"Đơn hàng"},updNoPicker=false;
+function idbOpen(){return new Promise(function(res,rej){var r=indexedDB.open("dh-files",1);r.onupgradeneeded=function(){r.result.createObjectStore("h");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
+function idbPut(k,v){return idbOpen().then(function(d){return new Promise(function(res,rej){var t=d.transaction("h","readwrite");t.objectStore("h").put(v,k);t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};});});}
+function idbAll(){return idbOpen().then(function(d){return new Promise(function(res,rej){var o={},q=d.transaction("h","readonly").objectStore("h").openCursor();q.onsuccess=function(){var c=q.result;if(c){o[c.key]=c.value;c.continue();}else res(o);};q.onerror=function(){rej(q.error);};});});}
+function updCanPick(){return !!(window.showOpenFilePicker&&window.indexedDB)&&!updNoPicker;}
+async function updMemShow(){
+  var el=$("updMem");if(!el)return;
+  if(!updCanPick()){el.textContent="";return;}
+  try{
+    var all=await idbAll(),t=[];
+    ["report","staff","orders"].forEach(function(k){if(all[k])t.push(UPD_LB[k]+": "+all[k].name);});
+    el.textContent=t.length?"Đã nhớ file: "+t.join(" · ")+".":"Chưa nhớ file nào. Chọn file một lần bằng Chrome hoặc Edge trên máy tính, lần sau bấm Làm mới dữ liệu cũ.";
+  }catch(e){el.textContent="";}
+}
+function updDt(ms){var d=new Date(ms);return pad(d.getDate())+"/"+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+$("updFile").addEventListener("click",async function(e){
+  if(!updCanPick())return;
+  e.preventDefault();
+  var h=null,f=null;
+  try{
+    var hs=await window.showOpenFilePicker({multiple:false,types:[{description:"File Excel",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx",".xlsm"]}}]});
+    h=hs[0];f=await h.getFile();
+  }catch(er){
+    if(er&&er.name==="AbortError")return;
+    updNoPicker=true;$("updFile").click();return;
+  }
+  await updProcess(f);
+  if(updPending){
+    try{await idbPut(updPending.kind||"report",{handle:h,name:f.name,at:Date.now()});updMemShow();}catch(e2){}
+  }
+});
+$("updRefresh").addEventListener("click",async function(){
+  var m=$("updMsg"),b=this;
+  if(!updCanPick()){m.textContent="Trình duyệt này không cho đọc lại file theo đường dẫn cũ. Dùng Chrome hoặc Edge trên máy tính: chọn file một lần bằng ô File Excel, những lần sau bấm Làm mới dữ liệu cũ.";return;}
+  b.disabled=true;$("updGo").disabled=true;
+  var ok=[],fail=[];
+  try{
+    var all=await idbAll(),keys=["report","staff","orders"].filter(function(k){return all[k];});
+    if(!keys.length){m.textContent="Chưa nhớ file nào. Chọn file một lần bằng ô File Excel (Chrome hoặc Edge), những lần sau bấm Làm mới dữ liệu cũ.";return;}
+    var granted={};
+    for(var i=0;i<keys.length;i++){
+      var h=all[keys[i]].handle;
+      try{
+        var pm=await h.queryPermission({mode:"read"});
+        if(pm!=="granted")pm=await h.requestPermission({mode:"read"});
+        granted[keys[i]]=(pm==="granted");
+      }catch(e1){granted[keys[i]]=false;}
+    }
+    for(var j=0;j<keys.length;j++){
+      var k=keys[j],lb=UPD_LB[k];
+      if(!granted[k]){fail.push(lb+": chưa được cấp quyền đọc file");continue;}
+      try{
+        var f=await all[k].handle.getFile();
+        m.textContent="Đang đọc "+lb+": "+f.name+"…";
+        await updProcess(f);
+        if(!updPending||((updPending.kind||"report")!==k)){fail.push(lb+": file không đọc được hoặc không đúng loại");updPending=null;continue;}
+        await updSave();
+        if(updPending){fail.push(lb+": chưa lưu được");updPending=null;continue;}
+        ok.push(lb+" ("+f.name+", sửa lúc "+updDt(f.lastModified)+")");
+      }catch(e2){fail.push(lb+": không tìm thấy file (đã đổi tên, di chuyển hoặc xóa). Chọn lại file.");}
+    }
+  }catch(e){fail.push("Không đọc được danh sách file đã nhớ");}
+  finally{b.disabled=false;}
+  $("updPanel").hidden=false;
+  m.textContent=(ok.length?"Đã làm mới: "+ok.join("; ")+". ":"")+(fail.length?"Chưa làm mới được: "+fail.join("; ")+".":"");
+  toast(fail.length?(ok.length?"Làm mới một phần, xem chi tiết trong khung cập nhật":"Chưa làm mới được dữ liệu"):"Đã làm mới dữ liệu từ file gần nhất",4500);
+  updMemShow();
 });
 function closeNavMenu(){["navMenu","navMenuOps"].forEach(function(id){var m=document.getElementById(id);if(m)m.hidden=true;});["navSales","navOps"].forEach(function(id){var b=document.getElementById(id);if(b)b.setAttribute("aria-expanded","false");});}
 (function(){
