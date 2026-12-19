@@ -422,3 +422,9 @@ table.odt{width:100%;min-width:0;border-collapse:collapse;table-layout:auto}
 .sbtn i{font-style:normal;font-size:10px;opacity:.4}
 th[aria-sort="ascending"] .sbtn i,th[aria-sort="descending"] .sbtn i{opacity:1;color:var(--accent)}
 .sbtn:hover{color:var(--accent)}
+
+table.trt{min-width:0;width:100%}
+.trt th:first-child,.trt td:first-child{min-width:0}
+.trt th,.trt td{padding:7px 6px;font-size:13px;white-space:nowrap}
+.trt thead th{text-transform:none}
+@media(max-width:760px){.trt th,.trt td{padding:7px 2px;font-size:11.5px}.trt .pill{padding:2px 5px;font-size:11px}.trt .sbtn{gap:2px}.trt th:not([aria-sort="ascending"]):not([aria-sort="descending"]) .sbtn i{display:none}.trt td.num{letter-spacing:-.2px}}
