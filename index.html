@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Điều hành khu vực</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261219b">
+<link rel="stylesheet" href="css/style.css?v=20261219c">
 <style>
   .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
   .auth-gate[hidden]{display:none}
@@ -150,6 +150,7 @@
   <div class="nmenu" id="navMenuOps" role="menu" hidden>
     <a href="#van-hanh-lich-lam-viec" data-t="van-hanh" data-sub="lich-lam-viec" role="menuitem">Lịch làm việc QLCH</a>
     <a href="#van-hanh-du-lieu-don-hang" data-t="van-hanh" data-sub="du-lieu-don-hang" role="menuitem">Dữ liệu đơn hàng</a>
+    <a href="#van-hanh-bao-cao-dieu-chuyen" data-t="van-hanh" data-sub="bao-cao-dieu-chuyen" role="menuitem">Báo cáo điều chuyển</a>
   </div>
   <main id="main"></main>
 </div>
@@ -186,7 +187,7 @@
 
     ['js/backend.js', 'js/app.js'].forEach((src) => {
       const s = document.createElement('script');
-      s.src = src + '?v=20261219b'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
+      s.src = src + '?v=20261219c'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
       s.async = false;
       document.body.appendChild(s);
     });
