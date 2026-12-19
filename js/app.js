@@ -966,6 +966,7 @@ function render(){
   var cur=document.querySelector("#nav a[aria-current=\"page\"]");if(cur&&cur.parentNode.scrollWidth>cur.parentNode.clientWidth)cur.parentNode.scrollLeft=cur.offsetLeft;
   if(tab==="van-hanh"&&sub==="lich-lam-viec")fillRoster();
   if(tab==="van-hanh"&&sub==="du-lieu-don-hang")fillOrders();
+  if(tab==="van-hanh"&&sub==="bao-cao-dieu-chuyen")fillTransfer();
   if(tab==="nhan-vien")bindStaff();
   if(tab==="phan-quyen")fillPerm();
   if(tab==="cua-hang"){fillStores();document.getElementById("tf0").addEventListener("change",fillStores);}
@@ -1005,7 +1006,8 @@ function roCan(code){return canEdit||roMine(code);}
 function vVanHanh(){
   if(sub==="lich-lam-viec")return vRoster();
   if(sub==="du-lieu-don-hang")return vOrders();
-  return '<div class="cols"><a class="choice" href="#van-hanh-du-lieu-don-hang"><h2>Dữ liệu đơn hàng</h2><p>Số đơn, giá trị đơn trung bình và doanh số theo từng khung giờ 7h đến 23h, kèm biểu đồ cột.</p></a><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc QLCH</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a></div>';
+  if(sub==="bao-cao-dieu-chuyen")return vTransfer();
+  return '<div class="cols"><a class="choice" href="#van-hanh-du-lieu-don-hang"><h2>Dữ liệu đơn hàng</h2><p>Số đơn, giá trị đơn trung bình và doanh số theo từng khung giờ 7h đến 23h, kèm biểu đồ cột.</p></a><a class="choice" href="#van-hanh-bao-cao-dieu-chuyen"><h2>Báo cáo điều chuyển</h2><p>Số lượng và giá trị hàng yêu cầu, hàng đã điều chuyển của từng cửa hàng theo ngày.</p></a><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc QLCH</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a></div>';
 }
 function vRoster(){
   if(!rostWeek)rostWeek=roNext();
@@ -1229,10 +1231,108 @@ document.addEventListener("change",function(e){
   fillOrders();
 });
 window.addEventListener("resize",function(){if(tab==="van-hanh"&&sub==="du-lieu-don-hang"&&document.getElementById("odBody")){var n=window.innerWidth<=760;if(fillOrders._n!==n){fillOrders._n=n;fillOrders();}}});
+/* ===== Vận hành: Báo cáo điều chuyển (sheet "Điều chuyển hàng hóa" trong file doanh số) ===== */
+var TR=[],trF={store:"",from:"",to:"",view:"day",init:false},trSort={k:"",d:1};
+function parseTransfer(X,buf){
+  var wb=X.read(buf,{type:"array"}),sn=null;
+  wb.SheetNames.forEach(function(n){if(!sn&&String(n).normalize("NFC").toLowerCase().indexOf("điều chuyển")>=0)sn=n;});
+  if(!sn)return null;
+  var r=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}),c=null,out={rows:[],skip:0,min:"",max:""};
+  for(var i=0;i<r.length;i++){
+    var q=r[i]||[];
+    if(q.indexOf("Ngày")>=0&&q.indexOf("CH đi")>=0){c={d:q.indexOf("Ngày"),s:q.indexOf("CH đi"),a:q.indexOf("Số lượng YC"),b:q.indexOf("Giá trị YC"),c:q.indexOf("Số lượng ĐC"),e:q.indexOf("Giá trị ĐC")};continue;}
+    if(!c||c.a<0||c.b<0||c.c<0||c.e<0)continue;
+    var dt=odDate(q[c.d]);if(!dt)continue;
+    var id=String(q[c.s]===null?"":q[c.s]).split(" - ")[0].trim();
+    var a=q[c.a],b=q[c.b],cc=q[c.c],e=q[c.e];
+    if(!id||[a,b,cc,e].some(function(v){return typeof v!=="number"||isNaN(v);})){out.skip++;continue;}
+    out.rows.push([dt,id,Math.round(a),Math.round(b),Math.round(cc),Math.round(e)]);
+    if(!out.min||dt<out.min)out.min=dt;if(dt>out.max)out.max=dt;
+  }
+  return out;
+}
+async function saveTransfer(tr){
+  var by={};tr.rows.forEach(function(x){var m=x[0].slice(0,7);(by[m]=by[m]||[]).push(x);});
+  var ks=Object.keys(by);
+  for(var i=0;i<ks.length;i++)await db.doc("transfer/m-"+ks[i]).set({m:ks[i],rows:by[ks[i]],at:new Date().toISOString()});
+}
+function trSnap(snap){
+  var o=[];snap.docs.forEach(function(d){var c=d.data();if(c&&Array.isArray(c.rows))o=o.concat(c.rows);});
+  TR=o;trF.init=false;
+  if(tab==="van-hanh"&&sub==="bao-cao-dieu-chuyen"){var a=document.activeElement;if(!(a&&a.id&&a.id.indexOf("tr")===0))render();}
+}
+function trMax(){var m="";TR.forEach(function(x){if(x[0]>m)m=x[0];});return m;}
+function trName(id){var s=STORES.filter(function(x){return String(x.id)===String(id);})[0];return s?id+" - "+s.n:id;}
+function vTransfer(){
+  var st=odStores();
+  if(!trF.init){
+    var mx=trMax();trF.to=mx||dstr(new Date());trF.from=mx?mx.slice(0,8)+"01":trF.to;trF.init=true;
+  }
+  if(!canEdit&&st.length&&!st.some(function(s){return s.id===trF.store}))trF.store=st[0].id;
+  var o=(!canEdit&&st.length<=1)?"":'<option value=""'+(trF.store===""?" selected":"")+'>Cả khu vực</option>';
+  st.forEach(function(s){o+='<option value="'+esc(s.id)+'"'+(s.id===trF.store?" selected":"")+'>'+esc(s.id+" - "+s.n)+'</option>';});
+  return '<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Báo cáo điều chuyển</h2><section class="panel">'
+   +'<div class="odf"><label>Phạm vi<select id="trS">'+o+'</select></label>'
+   +'<label>Từ ngày<input type="date" id="trF" value="'+esc(trF.from)+'"></label>'
+   +'<label>Đến ngày<input type="date" id="trT" value="'+esc(trF.to)+'"></label>'
+   +'<label>Xem theo<select id="trV"><option value="day"'+(trF.view==="day"?" selected":"")+'>Từng ngày</option><option value="store"'+(trF.view==="store"?" selected":"")+'>Gộp theo cửa hàng</option></select></label></div>'
+   +'<p class="rohint">Bấm vào tên cột để sắp xếp. Tỉ lệ hoàn thành = giá trị điều chuyển chia giá trị yêu cầu.</p>'
+   +'<div id="trBody"></div></section>';
+}
+function fillTransfer(){
+  var el=document.getElementById("trBody");if(!el)return;
+  if(!TR.length){el.innerHTML='<div class="empty">Chưa có dữ liệu điều chuyển.'+(canEdit?' Bấm "Cập nhật số liệu" ở đầu trang, chọn file doanh số có sheet "Điều chuyển hàng hóa" rồi lưu.':'')+'</div>';return;}
+  if(trF.from>trF.to){el.innerHTML='<div class="empty">Ngày bắt đầu đang sau ngày kết thúc.</div>';return;}
+  var nar=window.innerWidth<=760,rows=[],tot={a:0,b:0,c:0,e:0};
+  TR.forEach(function(x){
+    if(x[0]<trF.from||x[0]>trF.to)return;
+    if(trF.store?String(x[1])!==String(trF.store):!(canEdit||inScope(x[1])))return;
+    if(!canEdit&&!inScope(x[1]))return;
+    rows.push({d:x[0],id:x[1],a:x[2],b:x[3],c:x[4],e:x[5],n:1});
+  });
+  if(!rows.length){el.innerHTML='<div class="empty">Không có phiếu điều chuyển trong khoảng ngày này. Dữ liệu hiện có đến ngày '+esc(fdmy(trMax()))+'.</div>';return;}
+  if(trF.view==="store"){
+    var g={};rows.forEach(function(r){var o=g[r.id]=g[r.id]||{d:"",id:r.id,a:0,b:0,c:0,e:0,n:0,days:{}};o.a+=r.a;o.b+=r.b;o.c+=r.c;o.e+=r.e;o.days[r.d]=1;});
+    rows=Object.keys(g).map(function(k){g[k].n=Object.keys(g[k].days).length;return g[k];});
+  }
+  rows.forEach(function(r){tot.a+=r.a;tot.b+=r.b;tot.c+=r.c;tot.e+=r.e;});
+  function rt(r){return r.b?r.e/r.b:-1;}
+  function sv(r,k){if(k==="d")return r.d;if(k==="id")return parseInt(r.id,10)||0;if(k==="n")return r.n;if(k==="r")return rt(r);return r[k];}
+  var def=trF.view==="store"?"id":"d";
+  var sk=trSort.k||def,sd=trSort.k?trSort.d:1;
+  rows.sort(function(x,y){var u=sv(x,sk),v=sv(y,sk),c=(u<v?-1:u>v?1:0)*sd;return c||(x.d<y.d?-1:x.d>y.d?1:0)||((parseInt(x.id,10)||0)-(parseInt(y.id,10)||0));});
+  function th(k,lb,cls){var on=trSort.k===k;return '<th'+(cls?' class="'+cls+'"':"")+' aria-sort="'+(on?(trSort.d<0?"descending":"ascending"):"none")+'"><button type="button" class="sbtn" data-tk="'+k+'">'+lb+'<i>'+(on?(trSort.d<0?"▼":"▲"):"↕")+'</i></button></th>';}
+  function M(v){return nar?odTr(v):n0(v);}
+  function pill(p){return p<0?'<span class="pill mute">–</span>':'<span class="pill '+stat(p)+'">'+pct(p,nar?0:1)+'</span>';}
+  var L=nar?{yc:"SL YC",gy:"GT YC",dc:"SL ĐC",gd:"GT ĐC",r:"Tỉ lệ"}:{yc:"SL yêu cầu",gy:"Giá trị yêu cầu",dc:"SL điều chuyển",gd:"Giá trị điều chuyển",r:"Tỉ lệ hoàn thành"};
+  var h='<p class="odsum">'+(trF.view==="store"?rows.length+' cửa hàng':rows.length+' dòng')+' · SL yêu cầu <b>'+n0(tot.a)+'</b> · GT yêu cầu <b>'+money(tot.b)+'</b> · SL điều chuyển <b>'+n0(tot.c)+'</b> · GT điều chuyển <b>'+money(tot.e)+'</b> · tỉ lệ <b>'+(tot.b?pct(tot.e/tot.b,1):"–")+'</b></p>';
+  h+='<div class="tw"><table class="t2 trt"><thead><tr>'+(trF.view==="store"?th("id",nar?"CH":"Cửa hàng","")+(nar?"":th("n","Số ngày","r")):th("d","Ngày","")+th("id",nar?"CH":"Cửa hàng đi",""))
+    +th("a",L.yc,"r")+th("b",L.gy,"r")+th("c",L.dc,"r")+th("e",L.gd,"r")+th("r",L.r,"r")+'</tr></thead><tbody>';
+  var span=(trF.view==="store"&&nar)?1:2;
+  h+='<tr style="font-weight:700"><td colspan="'+span+'">Tổng</td><td class="r num">'+n0(tot.a)+'</td><td class="r num">'+M(tot.b)+'</td><td class="r num">'+n0(tot.c)+'</td><td class="r num">'+M(tot.e)+'</td><td class="r">'+pill(tot.b?tot.e/tot.b:-1)+'</td></tr>';
+  rows.forEach(function(r){
+    var first=trF.view==="store"?'<td>'+esc(nar?r.id:trName(r.id))+'</td>'+(nar?'':'<td class="r num">'+r.n+'</td>'):'<td>'+esc(fdmy(r.d).slice(0,5))+'</td><td>'+esc(nar?r.id:trName(r.id))+'</td>';
+    h+='<tr>'+first+'<td class="r num">'+n0(r.a)+'</td><td class="r num">'+M(r.b)+'</td><td class="r num">'+n0(r.c)+'</td><td class="r num">'+M(r.e)+'</td><td class="r">'+pill(rt(r))+'</td></tr>';
+  });
+  el.innerHTML=h+'</tbody></table></div>';
+}
+document.addEventListener("change",function(e){
+  var t=e.target;if(!t||!t.id||t.id.indexOf("tr")!==0||t.id.length!==3)return;
+  if(t.id==="trS")trF.store=t.value;else if(t.id==="trF"&&t.value)trF.from=t.value;else if(t.id==="trT"&&t.value)trF.to=t.value;else if(t.id==="trV"){trF.view=t.value;trSort.k="";}
+  fillTransfer();
+});
+document.addEventListener("click",function(e){
+  var b=e.target.closest&&e.target.closest("button[data-tk]");if(!b)return;
+  var k=b.getAttribute("data-tk");
+  if(trSort.k===k)trSort.d=-trSort.d;else{trSort.k=k;trSort.d=(k==="id"||k==="d")?1:-1;}
+  fillTransfer();
+});
+window.addEventListener("resize",function(){if(tab==="van-hanh"&&sub==="bao-cao-dieu-chuyen"&&document.getElementById("trBody")){var n=window.innerWidth<=760;if(fillTransfer._n!==n){fillTransfer._n=n;fillTransfer();}}});
 function route(){
   var t=(location.hash||"").slice(1);sub="";editId="";
   if(t==="van-hanh-lich-lam-viec"){tab="van-hanh";sub="lich-lam-viec";}
   else if(t==="van-hanh-du-lieu-don-hang"){tab="van-hanh";sub="du-lieu-don-hang";}
+  else if(t==="van-hanh-bao-cao-dieu-chuyen"){tab="van-hanh";sub="bao-cao-dieu-chuyen";}
   else if(t==="cong-viec-dinh-ki"||t==="cong-viec-phat-sinh"||t==="cong-viec-thong-ke"||t==="cong-viec-lich-su"||t==="cong-viec-rut-gon"){tab="cong-viec";sub=t.slice(10);}
   else tab=["tong-quan","cua-hang","nhan-vien","van-hanh","cong-viec","phan-quyen"].indexOf(t)>=0?t:"tong-quan";
   if(permReady&&!allowedTab(tab)){tab=firstAllowed()||"none";sub="";}
@@ -1402,6 +1502,9 @@ async function updProcess(f){
     else if(d1miss)msg+=" Sheet D-1 thiếu "+d1miss+" cửa hàng.";
     else msg+=" Đã đọc sheet D-1 ("+d1n+" cửa hàng, doanh số "+money(d1sum)+").";
     if(d.d1Found&&d.d1Total!=null&&Math.abs(d.d1Total-d1sum)>1)msg+=" Lưu ý: tổng D-1 khác dòng TỔNG KHU VỰC của sheet ("+money(d.d1Total)+"), anh kiểm tra lại.";
+    try{d.transfer=parseTransfer(X,buf);}catch(et){d.transfer=null;}
+    if(d.transfer&&d.transfer.rows.length)msg+=" Sheet Điều chuyển hàng hóa: "+n0(d.transfer.rows.length)+" dòng, từ "+fdmy(d.transfer.min)+" đến "+fdmy(d.transfer.max)+(d.transfer.skip?", bỏ qua "+d.transfer.skip+" dòng thiếu số liệu":"")+".";
+    else msg+=" Không thấy sheet Điều chuyển hàng hóa, báo cáo điều chuyển giữ nguyên.";
     d.fileName=f.name;updPending=d;m.textContent=msg;$("updGo").disabled=false;
   }catch(err){m.textContent="Không đọc được file. Kiểm tra mạng, dùng file .xlsx rồi thử lại.";}
 }
@@ -1432,6 +1535,7 @@ async function updSave(){
   $("updGo").disabled=true;
   try{
     await db.doc("report/current").set(obj);
+    if(d.transfer&&d.transfer.rows.length)await saveTransfer(d.transfer);
     toast("Đã cập nhật số liệu");$("updPanel").hidden=true;$("updFile").value="";$("updMsg").textContent="";updPending=null;
   }catch(err){toast("Chưa lưu được số liệu. Cần quyền chỉnh sửa trang.");$("updGo").disabled=false;}
 }
@@ -1577,6 +1681,7 @@ route();
     });}catch(e){}
     try{db.collection("roster").onSnapshot(roSnap,function(){});}catch(er){}
     try{db.collection("orders").onSnapshot(odSnap,function(){});}catch(er){}
+    try{db.collection("transfer").onSnapshot(trSnap,function(){});}catch(er){}
     try{db.collection("perms").onSnapshot(function(snap){
       var m={},df=null;
       snap.docs.forEach(function(d){var c=d.data();if(!c)return;if(d.id==="default")df=c;else m[d.id]=c;});
