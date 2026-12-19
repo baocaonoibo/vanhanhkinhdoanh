@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Điều hành khu vực</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261218i">
+<link rel="stylesheet" href="css/style.css?v=20261219a">
 <style>
   .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
   .auth-gate[hidden]{display:none}
@@ -134,7 +134,8 @@
     </div>
     <p class="sub2" style="margin:10px 0 0">Doanh số: file có sheet BẢNG CHÍNH, mỗi cửa hàng một dòng, dòng "Team ..." nằm ngay dưới các cửa hàng của team đó. Nhân viên: file KẾT QUẢ LÀM VIỆC NGÀY có sheet Data. Đơn hàng: file DỮ LIỆU ĐƠN HÀNG có các cột Transaction No., Store No., Date, Time, Payment. Trang tự nhận biết loại file.</p>
     <div id="updMsg" class="sub2" style="margin:10px 0" aria-live="polite"></div>
-    <div class="acts"><button class="btn" id="updGo" type="button" disabled>Lưu số liệu mới</button><button class="btn ghost" id="updCancel" type="button">Đóng</button></div>
+    <div id="updMem" class="sub2" style="margin:0 0 10px"></div>
+    <div class="acts"><button class="btn" id="updGo" type="button" disabled>Lưu số liệu mới</button><button class="btn ghost" id="updRefresh" type="button">Làm mới dữ liệu cũ</button><button class="btn ghost" id="updCancel" type="button">Đóng</button></div>
   </section>
   <nav id="nav" aria-label="Mục chính">
     <a href="#tong-quan" data-t="tong-quan">Tổng quan</a>
@@ -185,7 +186,7 @@
 
     ['js/backend.js', 'js/app.js'].forEach((src) => {
       const s = document.createElement('script');
-      s.src = src + '?v=20261218i'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
+      s.src = src + '?v=20261219a'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
       s.async = false;
       document.body.appendChild(s);
     });
