@@ -983,7 +983,8 @@ function render(){
   }
 }
 /* ===== Vận hành: Lịch làm việc (QLCH đăng ký ca, ASM chỉnh sửa) ===== */
-var ROST={cfg:{},cells:{}},rostWeek="";
+var ROST={cfg:{},cells:{},lock:{},draft:{}},rostWeek="";
+try{ROST.draft=JSON.parse(ls("rdraft")||"{}")||{};}catch(e){ROST.draft={};}
 var RO_SH=["Sáng","Chiều","Gãy","Full","OFF"],RO_CLS={"Sáng":"sa","Chiều":"ch","Gãy":"ga","Full":"fu","OFF":"of"};
 var RO_MGR={"10022":"Thúy Quỳnh","10027":"Lê Quỳnh","10051":"Diệu Linh","10056":"Thu Hà","10068":"Thu Vân","10089":"Hương Trà","10092":"Kiều Ngân","10093":"Trần Huế","10095":"Bảo Ngân","18001":"Bùi Phượng","20001":"Bích Ngọc"};
 var RO_DOW=["Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7","Chủ Nhật"];
@@ -1000,9 +1001,10 @@ function roStores(){
     return {id:s.id,name:(c.name!==undefined&&c.name!=="")?c.name:s.n,mgr:c.mgr!==undefined?c.mgr:(RO_MGR[s.id]||"")};
   });
 }
-function roDays(ws,code){var a=(ROST.cells[ws]&&ROST.cells[ws][code])||[];var o=[];for(var i=0;i<7;i++)o.push(a[i]||"");return o;}
+function roLocked(ws,code){return !!(ROST.lock[ws]&&ROST.lock[ws][code]);}
+function roDays(ws,code){var a=(ROST.cells[ws]&&ROST.cells[ws][code])||[];if(!canEdit&&!roLocked(ws,code)&&ROST.draft[ws+"|"+code])a=ROST.draft[ws+"|"+code];var o=[];for(var i=0;i<7;i++)o.push(a[i]||"");return o;}
 function roMine(code){if(canEdit)return false;if(inScope(code))return true;var o=(typeof ownSt!=="undefined"&&ownSt)||myStore;return !!o&&String(code)===String(o);}
-function roCan(code){return canEdit||roMine(code);}
+function roCan(code){return canEdit||(roMine(code)&&!roLocked(rostWeek,code));}
 function vVanHanh(){
   if(sub==="lich-lam-viec")return vRoster();
   if(sub==="du-lieu-don-hang")return vOrders();
@@ -1014,8 +1016,8 @@ function vRoster(){
   var h='<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Lịch làm việc QLCH</h2><section class="panel">'
    +'<div class="rtool"><button type="button" class="btn ghost" data-ro="prev">‹ Tuần trước</button><strong id="roLbl"></strong><button type="button" class="btn ghost" data-ro="next">Tuần sau ›</button><button type="button" class="btn ghost" data-ro="auto">Tuần kế tiếp</button>'
    +(canEdit?'<label class="rodate">Ngày phân ca <input type="date" id="roDate"></label>':'')+'</div>'
-   +'<p class="rohint">'+(canEdit?'ASM chọn ngày phân ca để chuyển tuần và chỉnh sửa ca của mọi cửa hàng. Dưới mã cửa hàng là số ngày đã đăng ký.':'Chọn ca cho từng ngày ở cột cửa hàng của bạn. Hệ thống tự lưu sau mỗi lần chọn.')+'</p>'
-   +'<div class="rost" id="roBody"></div></section>';
+   +'<p class="rohint">'+(canEdit?'ASM chọn ngày phân ca để chuyển tuần và chỉnh sửa ca của mọi cửa hàng. Dưới mã cửa hàng là số ngày đã đăng ký.':'Chọn ca cho 7 ngày ở cột cửa hàng của bạn, rồi bấm Lưu lịch làm việc. Sau khi lưu chỉ ASM mới chỉnh sửa được.')+'</p>'
+   +'<div class="rost" id="roBody"></div><div class="robar" id="roBar"></div></section>';
   return h;
 }
 function roNar(){return window.innerWidth<=760;}
@@ -1047,17 +1049,48 @@ function fillRoster(){
   }
   body.innerHTML=t+'</tbody></table><p class="rolg">S = Sáng · C = Chiều · G = Gãy · F = Full · OFF = nghỉ</p>';
   st.forEach(function(s){roCount(s.id);});
+  roBar();
 }
-function roCount(code){var e=document.getElementById("roc-"+code);if(!e)return;var n=roDays(rostWeek,code).filter(function(x){return x;}).length;e.textContent=n+"/7";e.className="roc"+(n===7?" full":"");}
+function roCount(code){var e=document.getElementById("roc-"+code);if(!e)return;var n=roDays(rostWeek,code).filter(function(x){return x;}).length;e.textContent=n+"/7"+(roLocked(rostWeek,code)?" ✓":"");e.className="roc"+(n===7?" full":"");}
 function roSaveCell(code,d,val){
   var ws=rostWeek,days=roDays(ws,code);days[d]=val;
+  if(!canEdit){
+    ROST.draft[ws+"|"+code]=days;try{ls("rdraft",JSON.stringify(ROST.draft));}catch(e){}
+    roCount(code);roBar();return;
+  }
   (ROST.cells[ws]=ROST.cells[ws]||{})[code]=days;
   roCount(code);
   if(!db){toast("Chưa kết nối dữ liệu, chưa lưu được");return;}
-  db.doc("roster/w-"+ws+"-"+code).set({week:ws,store:code,days:days,by:myUid,at:new Date().toISOString()})
+  db.doc("roster/w-"+ws+"-"+code).set({week:ws,store:code,days:days,locked:roLocked(ws,code),by:myUid,at:new Date().toISOString()})
    .then(function(){toast("Đã lưu lịch làm việc",1500);})
    .catch(function(){toast("Không lưu được, anh/chị thử lại nhé",4000);});
 }
+function roMyStores(){var o=String((typeof ownSt!=="undefined"&&ownSt)||myStore||""),l=roStores().filter(function(s){return roMine(s.id);});var x=l.filter(function(s){return String(s.id)===o;});return x.length?x:l.slice(0,1);}
+function roBar(){
+  var el=document.getElementById("roBar");if(!el)return;
+  if(canEdit){el.innerHTML="";return;}
+  var st=roMyStores();
+  if(!st.length){el.innerHTML="";return;}
+  var code=st[0].id,ws=rostWeek;
+  if(roLocked(ws,code)){el.innerHTML='<p class="rolock">Lịch tuần này đã được lưu. Chỉ ASM mới chỉnh sửa được, liên hệ ASM nếu cần đổi ca.</p>';return;}
+  var n=roDays(ws,code).filter(function(x){return x;}).length;
+  el.innerHTML=n===7?'<button type="button" class="btn" id="roSave">Lưu lịch làm việc</button><span class="rohint2">Sau khi lưu, cửa hàng không tự sửa được nữa.</span>':'<p class="rohint">Chọn ca cho đủ 7 ngày, còn '+(7-n)+' ngày. Khi đủ sẽ hiện nút Lưu lịch làm việc.</p>';
+}
+function roSaveWeek(btn){
+  var st=roMyStores();if(!st.length)return;
+  var code=st[0].id,ws=rostWeek,days=roDays(ws,code);
+  if(days.some(function(x){return !x;})){toast("Cần chọn đủ ca cho 7 ngày");return;}
+  if(!db){toast("Chưa kết nối dữ liệu, chưa lưu được");return;}
+  btn.disabled=true;
+  db.doc("roster/w-"+ws+"-"+code).set({week:ws,store:code,days:days,locked:true,by:myUid,at:new Date().toISOString()})
+   .then(function(){
+     (ROST.cells[ws]=ROST.cells[ws]||{})[code]=days;(ROST.lock[ws]=ROST.lock[ws]||{})[code]=true;
+     delete ROST.draft[ws+"|"+code];try{ls("rdraft",JSON.stringify(ROST.draft));}catch(e){}
+     toast("Đã lưu lịch làm việc",2500);fillRoster();
+   })
+   .catch(function(){btn.disabled=false;toast("Không lưu được, thử lại nhé",4000);});
+}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#roSave");if(b)roSaveWeek(b);});
 function roSaveCfg(code,f,val){
   var c=ROST.cfg[code]=Object.assign({},ROST.cfg[code]);c[f]=val;
   if(!db||!canEdit)return;
@@ -1081,65 +1114,91 @@ document.addEventListener("click",function(e){
   if(a==="prev")roGo(roAdd(rostWeek,-7));else if(a==="next")roGo(roAdd(rostWeek,7));else if(a==="auto")roGo(roNext());
 });
 function roSnap(snap){
-  var cfg={},cells={};
+  var cfg={},cells={},lock={};
   snap.docs.forEach(function(d){var c=d.data();if(!c)return;
     if(d.id==="config"){cfg=c.stores||{};}
-    else if(c.week&&c.store&&Array.isArray(c.days)){(cells[c.week]=cells[c.week]||{})[c.store]=c.days;}
+    else if(c.week&&c.store&&Array.isArray(c.days)){(cells[c.week]=cells[c.week]||{})[c.store]=c.days;if(c.locked){(lock[c.week]=lock[c.week]||{})[c.store]=true;delete ROST.draft[c.week+"|"+c.store];}}
   });
-  ROST.cfg=cfg;ROST.cells=cells;
+  ROST.cfg=cfg;ROST.cells=cells;ROST.lock=lock;
   if(tab==="van-hanh"&&sub==="lich-lam-viec"){var a=document.activeElement;if(!(a&&a.classList&&(a.classList.contains("rosel")||a.classList.contains("roin"))))fillRoster();}
 }
 /* ===== Vận hành: Dữ liệu đơn hàng theo khung giờ 7h-23h ===== */
 var OD={},odF={store:"",from:"",to:"",mode:"sum",init:false};
 var OD_H0=7,OD_H1=23,OD_N=OD_H1-OD_H0+1;
+var odFmt="mdy";
 function odSerialYmd(v){var ms=(Math.floor(v)-25569)*86400000,d=new Date(ms);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate());}
 function odDate(v){
   if(typeof v==="number"&&v>20000&&v<80000)return odSerialYmd(v);
   if(v instanceof Date&&!isNaN(v.getTime()))return v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());
-  if(typeof v==="string"){var m=v.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+"-"+m[2]+"-"+m[3];m=v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return m[3]+"-"+pad(+m[2])+"-"+pad(+m[1]);}
+  if(typeof v==="string"){
+    var s=v.trim(),m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+"-"+m[2]+"-"+m[3];
+    m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if(m){var a=+m[1],b=+m[2],y=+m[3],mm,dd;if(y<100)y+=2000;if(odFmt==="dmy"||a>12){dd=a;mm=b;}else{mm=a;dd=b;}if(mm<1||mm>12||dd<1||dd>31)return "";return y+"-"+pad(mm)+"-"+pad(dd);}
+  }
   return "";
 }
 function odHour(v){
   if(typeof v==="number"&&v>=0){var f=v-Math.floor(v);return Math.floor(f*24+1e-7);}
   if(v instanceof Date&&!isNaN(v.getTime()))return v.getHours();
-  if(typeof v==="string"){var m=v.trim().match(/^(\d{1,2}):/);if(m)return +m[1];}
+  if(typeof v==="string"){
+    var m=v.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*(AM|PM)?$/i);
+    if(m){var h=+m[1],ap=(m[3]||"").toUpperCase();if(ap==="PM"&&h<12)h+=12;if(ap==="AM"&&h===12)h=0;return h<24?h:-1;}
+  }
   return -1;
 }
-/* Đọc file DỮ LIỆU ĐƠN HÀNG: mỗi dòng là một giao dịch. Đơn = dòng Sales có Payment > 0, giá trị = Payment (khách thanh toán). */
+function odNumLike(v){
+  if(typeof v==="number")return isFinite(v)?v:null;
+  if(typeof v==="string"){var s=v.replace(/,/g,"").trim();if(/^-?\d+(\.\d+)?$/.test(s))return parseFloat(s);}
+  return null;
+}
+/* Đọc file DỮ LIỆU ĐƠN HÀNG. Chỉ lấy: cửa hàng, ngày, giờ, giá trị đơn. Các cột khác bỏ qua, và vị trí cột lệch giữa các sheet cũng không ảnh hưởng
+   (mỗi dòng được định vị theo ô "Sales"). Đơn = giao dịch Sales có Gross Amount âm (khách mua), giá trị = Gross Amount (cột Payment bị ### nên không dựa vào). */
 function parseOrders(X,buf){
-  var wb=X.read(buf,{type:"array"}),out={kind:"orders",stores:{},rows:0,skip:0,hrOut:0,ret:0,min:"",max:"",total:0,pay:0};
-  wb.SheetNames.forEach(function(sn){
-    var r=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}),c=null;
+  var wb=X.read(buf,{type:"array"}),out={kind:"orders",stores:{},rows:0,skip:0,hrOut:0,ret:0,dup:0,min:"",max:"",total:0,pay:0},sheets=[],seen={};
+  odFmt="mdy";
+  wb.SheetNames.forEach(function(sn){sheets.push(X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null}));});
+  sheets.forEach(function(r){r.forEach(function(q){(q||[]).forEach(function(v){if(typeof v==="string"){var m=v.match(/^(\d{1,2})\/(\d{1,2})\/\d{2,4}$/);if(m&&+m[1]>12)odFmt="dmy";}});});});
+  sheets.forEach(function(r){
+    var hx=-1;
     for(var i=0;i<r.length;i++){
       var q=r[i]||[];
-      if(q.indexOf("Transaction No.")>=0){c={st:q.indexOf("Store No."),d:q.indexOf("Date"),t:q.indexOf("Time"),p:q.indexOf("Payment"),ty:q.indexOf("Transaction Type")};continue;}
-      if(!c||c.st<0||c.d<0||c.t<0||c.p<0)continue;
-      var dt=odDate(q[c.d]);
-      if(!dt){if(q[c.d]!==null&&q[c.d]!=="Date")out.skip++;continue;}
-      var stv=q[c.st],st=typeof stv==="number"?String(Math.round(stv)):String(stv||"").trim();
-      var pay=typeof q[c.p]==="number"?q[c.p]:NaN,h=odHour(q[c.t]);
-      if(!st||isNaN(pay)||h<0){out.skip++;continue;}
-      if(c.ty>=0&&q[c.ty]&&String(q[c.ty]).toLowerCase()!=="sales"){out.skip++;continue;}
-      if(pay<=0){out.ret++;continue;}
+      if(q.indexOf("Transaction No.")>=0){hx=q.indexOf("Transaction Type");if(hx<0)hx=4;continue;}
+      if(hx<0||!q.some(function(v){return v!==null&&v!==undefined;}))continue;
+      var a=-1;
+      for(var k=Math.max(0,hx-1);k<=hx+2;k++){if(typeof q[k]==="string"&&/^[A-Za-z ]+$/.test(q[k])&&odNumLike(q[k+1])!==null){a=k;break;}}
+      if(a<0){out.skip++;continue;}
+      if(q[a].trim().toLowerCase()!=="sales"){out.skip++;continue;}
+      var st=String(Math.round(odNumLike(q[a+1]))),dt=odDate(q[a+4]),h=odHour(q[a+5]);
+      if(h<0)h=odHour(q[a+6]);
+      if(!dt||h<0){out.skip++;continue;}
+      var g=null;
+      for(var j=a+6;j<=a+12;j++){
+        var n=odNumLike(q[j]),gg=odNumLike(q[j+1]),t=q[j+2],p=odNumLike(t);
+        if(n!==null&&gg!==null&&Math.abs(gg)>=1&&n*gg>=0&&(p!==null?Math.abs(p+gg)<=1:(typeof t==="string"&&/^#+$/.test(t.trim())))){g=gg;break;}
+      }
+      if(g===null){out.skip++;continue;}
+      if(g>=0){out.ret++;continue;}
+      var tn=q[0];if(typeof tn==="number"){var key=st+"|"+tn;if(seen[key]){out.dup++;continue;}seen[key]=1;}
       if(h<OD_H0||h>OD_H1){out.hrOut++;continue;}
-      var s=out.stores[st]=out.stores[st]||{},a=s[dt];
-      if(!a){a=s[dt]=[];for(var k=0;k<OD_N*2;k++)a.push(0);}
-      a[(h-OD_H0)*2]+=1;a[(h-OD_H0)*2+1]+=Math.round(pay);
-      out.rows++;out.pay+=pay;if(!out.min||dt<out.min)out.min=dt;if(dt>out.max)out.max=dt;
+      var s=out.stores[st]=out.stores[st]||{},arr=s[dt];
+      if(!arr){arr=s[dt]=[];for(var z=0;z<OD_N*2;z++)arr.push(0);}
+      arr[(h-OD_H0)*2]+=1;arr[(h-OD_H0)*2+1]+=Math.round(-g);
+      out.rows++;out.pay+=-g;if(!out.min||dt<out.min)out.min=dt;if(dt>out.max)out.max=dt;
     }
   });
   return out;
 }
 async function saveOrders(od){
-  var by={};
+  /* Làm việc trên bản sao dữ liệu hiện có, vì mỗi lần lưu xong hệ thống tải lại OD từ máy chủ. */
+  var base=JSON.parse(JSON.stringify(OD)),by={};
   Object.keys(od.stores).forEach(function(st){
-    OD[st]=OD[st]||{};
-    Object.keys(od.stores[st]).forEach(function(dt){OD[st][dt]=od.stores[st][dt];(by[st+"|"+dt.slice(0,7)]=by[st+"|"+dt.slice(0,7)]||[st,dt.slice(0,7)]);});
+    base[st]=base[st]||{};
+    Object.keys(od.stores[st]).forEach(function(dt){base[st][dt]=od.stores[st][dt];by[st+"|"+dt.slice(0,7)]=[st,dt.slice(0,7)];});
   });
   var keys=Object.keys(by);
   for(var i=0;i<keys.length;i++){
     var st=by[keys[i]][0],mo=by[keys[i]][1],days={};
-    Object.keys(OD[st]).forEach(function(dt){if(dt.slice(0,7)===mo)days[dt]=OD[st][dt];});
+    Object.keys(base[st]).forEach(function(dt){if(dt.slice(0,7)===mo)days[dt]=base[st][dt];});
     await db.doc("orders/s"+st+"-"+mo).set({s:st,m:mo,days:days,at:new Date().toISOString()});
   }
 }
