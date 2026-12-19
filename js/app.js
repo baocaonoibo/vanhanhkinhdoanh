@@ -984,7 +984,6 @@ function render(){
 }
 /* ===== Vận hành: Lịch làm việc (QLCH đăng ký ca, ASM chỉnh sửa) ===== */
 var ROST={cfg:{},cells:{},lock:{},draft:{}},rostWeek="";
-try{ROST.draft=JSON.parse(ls("rdraft")||"{}")||{};}catch(e){ROST.draft={};}
 var RO_SH=["Sáng","Chiều","Gãy","Full","OFF"],RO_CLS={"Sáng":"sa","Chiều":"ch","Gãy":"ga","Full":"fu","OFF":"of"};
 var RO_MGR={"10022":"Thúy Quỳnh","10027":"Lê Quỳnh","10051":"Diệu Linh","10056":"Thu Hà","10068":"Thu Vân","10089":"Hương Trà","10092":"Kiều Ngân","10093":"Trần Huế","10095":"Bảo Ngân","18001":"Bùi Phượng","20001":"Bích Ngọc"};
 var RO_DOW=["Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7","Chủ Nhật"];
@@ -1055,7 +1054,7 @@ function roCount(code){var e=document.getElementById("roc-"+code);if(!e)return;v
 function roSaveCell(code,d,val){
   var ws=rostWeek,days=roDays(ws,code);days[d]=val;
   if(!canEdit){
-    ROST.draft[ws+"|"+code]=days;try{ls("rdraft",JSON.stringify(ROST.draft));}catch(e){}
+    ROST.draft[ws+"|"+code]=days;
     roCount(code);roBar();return;
   }
   (ROST.cells[ws]=ROST.cells[ws]||{})[code]=days;
@@ -1085,7 +1084,7 @@ function roSaveWeek(btn){
   db.doc("roster/w-"+ws+"-"+code).set({week:ws,store:code,days:days,locked:true,by:myUid,at:new Date().toISOString()})
    .then(function(){
      (ROST.cells[ws]=ROST.cells[ws]||{})[code]=days;(ROST.lock[ws]=ROST.lock[ws]||{})[code]=true;
-     delete ROST.draft[ws+"|"+code];try{ls("rdraft",JSON.stringify(ROST.draft));}catch(e){}
+     delete ROST.draft[ws+"|"+code];
      toast("Đã lưu lịch làm việc",2500);fillRoster();
    })
    .catch(function(){btn.disabled=false;toast("Không lưu được, thử lại nhé",4000);});
