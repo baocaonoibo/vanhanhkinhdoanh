@@ -1,17 +1,13 @@
 /*
  * Kết nối window.claude.use("user") và window.claude.use("db") tới Supabase
  * dựa trên phiên đăng nhập đã xác thực trong window.AUTH_CONTEXT & window.supabaseClient.
- * Tích hợp xử lý đổi mật khẩu (PASSWORD_RECOVERY & đổi trực tiếp) + hỗ trợ ngữ cảnh Trợ lý AI.
  */
 (function () {
   "use strict";
 
   var cachedFallbackStoreId = "";
-  var __taskResultsClientPatched = false;
-  var __authRecoveryBound = false;
-  var __recoveryPromptOpen = false;
-  var collectionListeners = {};
 
+  var __taskResultsClientPatched = false;
   function patchTaskResultsFallback(sb) {
     if (!sb || __taskResultsClientPatched || typeof sb.from !== "function") return;
     __taskResultsClientPatched = true;
@@ -31,11 +27,7 @@
             for (var i = 0; i < arr.length; i++) {
               var item = arr[i] || {};
               var docKey = String(item.id || item.key || ("tr_" + Date.now() + "_" + i));
-              await writeTaskLogFallback(
-                origFrom("activity_logs"),
-                "completions/" + docKey,
-                Object.assign({ _fromTaskResults: true }, item)
-              );
+              await writeTaskLogFallback(origFrom("activity_logs"), "completions/" + docKey, Object.assign({ _fromTaskResults: true }, item));
             }
             await notifyCollection("completions");
             return { data: arr, error: null };
@@ -59,12 +51,11 @@
     };
   }
 
+  var collectionListeners = {};
+
   function getClient() {
     var c = window.supabaseClient || null;
-    if (c) {
-      patchTaskResultsFallback(c);
-      bindPasswordRecoveryListener(c);
-    }
+    if (c) patchTaskResultsFallback(c);
     return c;
   }
 
@@ -86,137 +77,6 @@
     return "";
   }
 
-  // Hàm đổi mật khẩu trực tiếp cho tài khoản đang đăng nhập (hoặc sau khi bấm link recovery)
-  async function updateCurrentUserPassword(newPassword) {
-    var sb = getClient();
-    if (!sb || !sb.auth || typeof sb.auth.updateUser !== "function") {
-      return { ok: false, error: "Chưa khởi tạo kết nối Supabase Auth." };
-    }
-    var pwd = String(newPassword || "");
-    if (pwd.length < 6) {
-      return { ok: false, error: "Mật khẩu mới phải có ít nhất 6 ký tự." };
-    }
-    try {
-      var res = await sb.auth.updateUser({ password: pwd });
-      if (res.error) {
-        return { ok: false, error: res.error.message || "Không thể cập nhật mật khẩu." };
-      }
-      if (window.AUTH_CONTEXT && res.data && res.data.user) {
-        if (window.AUTH_CONTEXT.session) {
-          window.AUTH_CONTEXT.session.user = res.data.user;
-        }
-      }
-      return { ok: true, user: res.data ? res.data.user : null };
-    } catch (e) {
-      return { ok: false, error: String((e && e.message) || e) };
-    }
-  }
-
-  // Mở modal nhập mật khẩu mới đẹp mắt (fallback sang prompt nếu DOM chưa sẵn sàng)
-  function openResetPasswordModal() {
-    if (__recoveryPromptOpen) return;
-    __recoveryPromptOpen = true;
-
-    function finish(val) {
-      __recoveryPromptOpen = false;
-      if (val === null || val === undefined) return;
-      var trimmed = String(val).trim();
-      if (!trimmed) return;
-      updateCurrentUserPassword(trimmed).then(function (r) {
-        if (r.ok) {
-          alert("Đổi mật khẩu thành công! Từ lần sau bạn có thể đăng nhập bằng mật khẩu mới.");
-        } else {
-          alert("Lỗi đổi mật khẩu: " + r.error);
-        }
-      });
-    }
-
-    if (!document.body) {
-      finish(window.prompt("Nhập mật khẩu mới (tối thiểu 6 ký tự):"));
-      return;
-    }
-
-    var existing = document.getElementById("__sb_recovery_modal");
-    if (existing) existing.remove();
-
-    var backdrop = document.createElement("div");
-    backdrop.id = "__sb_recovery_modal";
-    backdrop.style.cssText =
-      "position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
-
-    var box = document.createElement("div");
-    box.style.cssText =
-      "background:#fff;color:#0f172a;width:100%;max-width:380px;border-radius:12px;padding:20px;box-shadow:0 20px 40px rgba(0,0,0,0.25);font-family:system-ui,-apple-system,sans-serif;";
-
-    box.innerHTML =
-      '<h3 style="margin:0 0 6px;font-size:17px;font-weight:700;">Đặt mật khẩu mới</h3>' +
-      '<p style="margin:0 0 14px;font-size:13px;color:#475569;">Nhập mật khẩu mới (tối thiểu 6 ký tự) cho tài khoản của bạn.</p>' +
-      '<input id="__sb_new_pwd" type="password" placeholder="Mật khẩu mới..." style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin-bottom:10px;" />' +
-      '<input id="__sb_confirm_pwd" type="password" placeholder="Nhập lại mật khẩu mới..." style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;margin-bottom:10px;" />' +
-      '<div id="__sb_pwd_err" style="color:#dc2626;font-size:12px;min-height:16px;margin-bottom:10px;"></div>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-      '<button id="__sb_pwd_cancel" type="button" style="padding:8px 14px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;cursor:pointer;font-size:13px;">Đóng</button>' +
-      '<button id="__sb_pwd_save" type="button" style="padding:8px 16px;border:none;background:#0f172a;color:#fff;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;">Lưu mật khẩu</button>' +
-      "</div>";
-
-    backdrop.appendChild(box);
-    document.body.appendChild(backdrop);
-
-    var inp1 = document.getElementById("__sb_new_pwd");
-    var inp2 = document.getElementById("__sb_confirm_pwd");
-    var errEl = document.getElementById("__sb_pwd_err");
-    var btnCancel = document.getElementById("__sb_pwd_cancel");
-    var btnSave = document.getElementById("__sb_pwd_save");
-
-    setTimeout(function () {
-      if (inp1) inp1.focus();
-    }, 30);
-
-    function closeModal(resultVal) {
-      backdrop.remove();
-      finish(resultVal);
-    }
-
-    btnCancel.addEventListener("click", function () {
-      closeModal(null);
-    });
-
-    btnSave.addEventListener("click", function () {
-      var v1 = (inp1 && inp1.value) || "";
-      var v2 = (inp2 && inp2.value) || "";
-      if (v1.trim().length < 6) {
-        errEl.textContent = "Mật khẩu phải có ít nhất 6 ký tự.";
-        return;
-      }
-      if (v1 !== v2) {
-        errEl.textContent = "Hai lần nhập mật khẩu chưa khớp.";
-        return;
-      }
-      closeModal(v1.trim());
-    });
-  }
-
-  // Lắng nghe sự kiện PASSWORD_RECOVERY khi người dùng bấm link khôi phục từ email
-  function bindPasswordRecoveryListener(sb) {
-    if (!sb || __authRecoveryBound || !sb.auth || typeof sb.auth.onAuthStateChange !== "function") {
-      return;
-    }
-    __authRecoveryBound = true;
-
-    // Kiểm tra nhanh nếu URL chứa tham số recovery
-    var hashOrSearch = String(window.location.href || "");
-    var isRecoveryUrl = /type=recovery/i.test(hashOrSearch);
-
-    sb.auth.onAuthStateChange(function (event, session) {
-      if (event === "PASSWORD_RECOVERY" || (isRecoveryUrl && session)) {
-        isRecoveryUrl = false;
-        setTimeout(function () {
-          openResetPasswordModal();
-        }, 120);
-      }
-    });
-  }
-
   async function resolveStoreIdForLog() {
     var p = getAuth().profile;
     if (p && p.store_id) return p.store_id;
@@ -234,9 +94,7 @@
   }
 
   function isUuid(v) {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      String(v || "").trim()
-    );
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || "").trim());
   }
 
   function randomUuid() {
@@ -276,7 +134,7 @@
         }
       }
     }
-    return cur && typeof cur === "object" ? cur : null;
+    return (cur && typeof cur === "object") ? cur : null;
   }
 
   function parseTaskMeta(rawDesc) {
@@ -307,8 +165,8 @@
       category: kindVal,
       title: obj.title || obj.name || "",
       name: obj.title || obj.name || "",
-      note: obj.note !== undefined ? obj.note : obj.description || "",
-      description: obj.note !== undefined ? obj.note : obj.description || "",
+      note: obj.note !== undefined ? obj.note : (obj.description || ""),
+      description: obj.note !== undefined ? obj.note : (obj.description || ""),
       store: storeVal,
       storeCode: storeVal,
       stores: storeVal === "all" ? [] : [storeVal],
@@ -321,7 +179,7 @@
       monthday: monthdayVal,
       weekdays: Array.isArray(obj.weekdays) ? obj.weekdays : [],
       monthdays: Array.isArray(obj.monthdays) ? obj.monthdays : [],
-      repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : monthdayVal ? "monthly" : "weekly") : "none",
+      repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
       link: obj.link || "",
       status: obj.status || "moi",
       active: obj.active !== undefined ? !!obj.active : true,
@@ -338,12 +196,7 @@
     var dailyVal = meta.daily !== undefined ? !!meta.daily : !!row.daily;
     var weekdayVal = meta.weekday !== undefined ? Number(meta.weekday) : Number(row.weekday || 0);
     var monthdayVal = meta.monthday !== undefined ? Number(meta.monthday) : Number(row.monthday || 0);
-    var noteVal =
-      meta.note !== undefined
-        ? meta.note
-        : typeof row.description === "string" && !row.description.startsWith("{")
-          ? row.description
-          : "";
+    var noteVal = meta.note !== undefined ? meta.note : (typeof row.description === "string" && !row.description.startsWith("{") ? row.description : "");
 
     return {
       id: docId,
@@ -369,7 +222,7 @@
           monthday: monthdayVal,
           weekdays: Array.isArray(meta.weekdays) ? meta.weekdays : [],
           monthdays: Array.isArray(meta.monthdays) ? meta.monthdays : [],
-          repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : monthdayVal ? "monthly" : "weekly") : "none",
+          repeat: kindVal === "dinh-ki" ? (dailyVal ? "daily" : (monthdayVal ? "monthly" : "weekly")) : "none",
           link: meta.link || "",
           status: row.status || "moi",
           active: true,
@@ -433,19 +286,12 @@
             var norm = normalizeTaskData(p, tid, lrow.created_at);
             mergedById[norm.id] = {
               id: norm.id,
-              data: function () {
-                return norm;
-              }
+              data: function () { return norm; }
             };
           }
         });
       }
-      return {
-        docs: Object.keys(mergedById).map(function (k) {
-          return mergedById[k];
-        }),
-        error: r.error || null
-      };
+      return { docs: Object.keys(mergedById).map(function (k) { return mergedById[k]; }), error: r.error || null };
     }
 
     if (col === "completions") {
@@ -472,18 +318,11 @@
           });
           mergedComp[cidLog] = {
             id: cidLog,
-            data: function () {
-              return payloadLog;
-            }
+            data: function () { return payloadLog; }
           };
         });
       }
-      return {
-        docs: Object.keys(mergedComp).map(function (k) {
-          return mergedComp[k];
-        }),
-        error: null
-      };
+      return { docs: Object.keys(mergedComp).map(function (k) { return mergedComp[k]; }), error: null };
     }
 
     if (col === "report") {
@@ -507,47 +346,93 @@
         var payload = latestByPath[docId];
         return {
           id: docId,
-          data: function () {
-            return payload;
-          }
+          data: function () { return payload; }
         };
       });
       return { docs: rdocs, error: null };
     }
 
+    if (col === "orders" || col === "transfer") {
+      var opfx = col + "/";
+      var oseen = {}, odocs = [], now0 = new Date();
+      for (var mi = 0; mi < 4; mi++) {
+        var md = new Date(now0.getFullYear(), now0.getMonth() - mi, 1);
+        var mk = md.getFullYear() + "-" + ("0" + (md.getMonth() + 1)).slice(-2);
+        var oq = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", opfx + "%-" + mk).order("created_at", { ascending: false }).limit(300);
+        if (oq.error) { if (!odocs.length && mi === 3) return { docs: [], error: oq.error }; continue; }
+        (oq.data || []).forEach(function (row) {
+          var act = String(row.action_type || "");
+          if (oseen[act]) return;
+          oseen[act] = true;
+          var po = parseDetails(row.details);
+          if (po) odocs.push({ id: act.slice(opfx.length), data: function () { return po; } });
+        });
+      }
+      return { docs: odocs, error: null };
+    }
+
+    if (col === "roster") {
+      var rrows = [];
+      var rr = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", "roster/%").order("created_at", { ascending: false }).limit(1000);
+      if (rr.error) return { docs: [], error: rr.error };
+      rrows = rr.data || [];
+      var rc = await sb.from("activity_logs").select("action_type, details, created_at").eq("action_type", "roster/config").order("created_at", { ascending: false }).limit(1);
+      if (!rc.error && rc.data && rc.data.length) rrows = rrows.concat(rc.data);
+      var seenR = {}, rdocsR = [];
+      rrows.forEach(function (row) {
+        var act = String(row.action_type || "");
+        if (seenR[act]) return;
+        seenR[act] = true;
+        var pr = parseDetails(row.details);
+        if (!pr) return;
+        rdocsR.push({ id: act.slice("roster/".length), data: function () { return pr; } });
+      });
+      return { docs: rdocsR, error: null };
+    }
+
     if (col === "perms") {
       var rp = await sb.from("profiles").select("id, full_name, role, store_id, stores(store_code)");
       if (rp.error) return { docs: [], error: rp.error };
-      var pdocs = (rp.data || [])
-        .filter(function (p) {
-          return String(p.role || "").toUpperCase() !== "ASM";
-        })
-        .map(function (p) {
-          var sc = (p.stores && p.stores.store_code) || p.store_id || "";
-          return {
-            id: p.id,
-            data: function () {
-              return {
-                uid: p.id,
-                stores: sc ? [String(sc)] : [],
-                tabs: ["tong-quan", "cua-hang", "nhan-vien", "cong-viec"],
-                complete: true,
-                note: p.full_name || ""
-              };
-            }
-          };
-        });
+      var pdocs = (rp.data || []).filter(function (p) {
+        return String(p.role || "").toUpperCase() !== "ASM";
+      }).map(function (p) {
+        var sc = (p.stores && p.stores.store_code) || p.store_id || "";
+        return {
+          id: p.id,
+          data: function () {
+            return {
+              uid: p.id,
+              stores: sc ? [String(sc)] : [],
+              tabs: ["tong-quan", "cua-hang", "nhan-vien", "van-hanh", "cong-viec"],
+              complete: true,
+              note: p.full_name || ""
+            };
+          }
+        };
+      });
       return { docs: pdocs, error: null };
     }
 
     return { docs: [], error: null };
   }
 
-  async function notifyCollection(col) {
+  var lastSig = {};
+  function snapSig(snap) {
+    try {
+      return JSON.stringify(snap.docs.map(function (d) { return [d.id, d.data()]; }));
+    } catch (e) { return String(Math.random()); }
+  }
+
+  async function notifyCollection(col, onlyIfChanged) {
     var list = collectionListeners[col];
     if (!list || !list.length) return;
     try {
       var snap = await fetchCollectionDocs(col);
+      if (snap.docs.length || !snap.error) {
+        var sig = snapSig(snap);
+        if (onlyIfChanged && lastSig[col] === sig) return; // không đổi: khỏi vẽ lại màn hình
+        lastSig[col] = sig;
+      }
       if (!snap.docs.length && snap.error) {
         list.forEach(function (entry) {
           if (entry.errCb) entry.errCb(snap.error);
@@ -556,9 +441,7 @@
         return;
       }
       list.forEach(function (entry) {
-        try {
-          entry.cb({ docs: snap.docs });
-        } catch (e) {}
+        try { entry.cb({ docs: snap.docs }); } catch (e) {}
       });
     } catch (e) {
       list.forEach(function (entry) {
@@ -571,27 +454,17 @@
     return {
       id: async function () {
         var auth = getAuth();
-        return (
-          (auth.profile && auth.profile.id) ||
-          (auth.session && auth.session.user && auth.session.user.id) ||
-          ""
-        );
+        return (auth.profile && auth.profile.id) || (auth.session && auth.session.user && auth.session.user.id) || "";
       },
       canEdit: async function () {
         return isAsm();
       },
       role: function () {
         var p = getAuth().profile;
-        return p && p.role ? String(p.role).toUpperCase() : "QLCH";
+        return (p && p.role) ? String(p.role).toUpperCase() : "QLCH";
       },
       assignedStore: function () {
         return getAssignedStoreCode();
-      },
-      changePassword: async function (newPassword) {
-        return updateCurrentUserPassword(newPassword);
-      },
-      openPasswordModal: function () {
-        openResetPasswordModal();
       },
       profiles: async function (ids) {
         var sb = getClient();
@@ -600,11 +473,7 @@
         if (res.error || !res.data) return {};
         var map = {};
         res.data.forEach(function (r) {
-          map[r.id] = {
-            name: r.full_name || r.email || r.id,
-            role: r.role || "",
-            store_id: r.store_id || ""
-          };
+          map[r.id] = { name: r.full_name || r.email || r.id, role: r.role || "", store_id: r.store_id || "" };
         });
         return map;
       },
@@ -619,10 +488,7 @@
         var res = await query.limit(12);
         if (res.error || !res.data) return [];
         return res.data.map(function (r) {
-          return {
-            id: r.id,
-            name: (r.full_name || r.email || r.id) + (r.role ? " (" + r.role + ")" : "")
-          };
+          return { id: r.id, name: (r.full_name || r.email || r.id) + (r.role ? " (" + r.role + ")" : "") };
         });
       }
     };
@@ -685,22 +551,14 @@
             };
             var rt2 = await sb.from("tasks").upsert(minimalRow, { onConflict: "id" });
             if (rt2.error) {
-              await writeTaskLogFallback(
-                sb,
-                fullPath,
-                Object.assign({}, data, { id: rawId, _dbId: taskIdVal })
-              );
+              await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
               await notifyCollection("tasks");
               return;
             }
           }
 
           try {
-            await writeTaskLogFallback(
-              sb,
-              fullPath,
-              Object.assign({}, data, { id: rawId, _dbId: taskIdVal })
-            );
+            await writeTaskLogFallback(sb, fullPath, Object.assign({}, data, { id: rawId, _dbId: taskIdVal }));
           } catch (e) {}
           await notifyCollection("tasks");
           return;
@@ -719,7 +577,7 @@
           return;
         }
         var sidLog = await resolveStoreIdForLog();
-        var detailsVal = data && typeof data === "object" ? data : { value: data };
+        var detailsVal = (data && typeof data === "object") ? data : { value: data };
         var uidVal = (getAuth().session && getAuth().session.user && getAuth().session.user.id) || null;
         var baseRow = {
           user_id: uidVal,
@@ -737,17 +595,23 @@
           var rl2 = await sb.from("activity_logs").insert(retryRow);
           if (rl2.error) throw rl2.error;
         }
+        if (col === "roster") {
+          await notifyCollection("roster");
+        }
+        if (col === "orders" || col === "transfer") {
+          await notifyCollection(col);
+        }
         if (col === "report") {
           await notifyCollection("report");
+          await notifyDoc(fullPath, false);
         }
       },
       update: async function (data) {
         if (col === "tasks") {
+          // Gộp với dữ liệu hiện có để không làm mất loại công việc (kind), trạng thái, ngày tạo...
           try {
             var cur = await fetchCollectionDocs("tasks");
-            var found = (cur.docs || []).filter(function (d) {
-              return d.id === docId;
-            })[0];
+            var found = (cur.docs || []).filter(function (d) { return d.id === docId; })[0];
             if (found) {
               var old = found.data();
               data = Object.assign({}, old, data || {});
@@ -775,40 +639,82 @@
       onSnapshot: function (cb) {
         var sb = getClient();
         if (!sb) return function () {};
-        (async function () {
-          try {
-            if (col === "report") {
-              var res = await sb
-                .from("activity_logs")
-                .select("details, created_at")
-                .eq("action_type", fullPath)
-                .order("created_at", { ascending: false })
-                .limit(1);
-              if (!res.error && res.data && res.data.length) {
-                var parsed = parseDetails(res.data[0].details);
-                if (parsed) {
-                  cb({
-                    exists: true,
-                    data: function () {
-                      return parsed;
-                    }
-                  });
-                  return;
-                }
-              }
-            }
-          } catch (e) {}
-          cb({
-            exists: false,
-            data: function () {
-              return null;
-            }
-          });
-        })();
-        return function () {};
+        if (!docListeners[fullPath]) docListeners[fullPath] = [];
+        var entry = { cb: cb, col: col };
+        docListeners[fullPath].push(entry);
+        notifyDoc(fullPath, false, [entry]);
+        return function () {
+          var arr = docListeners[fullPath];
+          if (!arr) return;
+          var idx = arr.indexOf(entry);
+          if (idx !== -1) arr.splice(idx, 1);
+        };
       }
     };
   }
+
+  /* Tài liệu đơn (vd. report/current): tải lại sau khi lưu và khi làm mới tự động */
+  var docListeners = {};
+  var docSigs = {};
+  async function notifyDoc(fullPath, onlyIfChanged, only) {
+    var list = only || docListeners[fullPath];
+    if (!list || !list.length) return;
+    var sb = getClient();
+    if (!sb) return;
+    var col = fullPath.split("/")[0];
+    var parsed = null;
+    try {
+      if (col === "report") {
+        var res = await sb
+          .from("activity_logs")
+          .select("details, created_at")
+          .eq("action_type", fullPath)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (!res.error && res.data && res.data.length) parsed = parseDetails(res.data[0].details);
+      }
+    } catch (e) { parsed = null; }
+    var sig = parsed ? JSON.stringify(parsed) : "";
+    if (onlyIfChanged && docSigs[fullPath] === sig) return;
+    docSigs[fullPath] = sig;
+    list.slice().forEach(function (en) {
+      try {
+        if (parsed) en.cb({ exists: true, data: function () { return parsed; } });
+        else en.cb({ exists: false, data: function () { return null; } });
+      } catch (e) {}
+    });
+  }
+
+  /* Tự làm mới dữ liệu để ASM thấy cập nhật của quản lý cửa hàng mà không cần bấm F5.
+     Cứ 10 giây (khi tab đang mở) và mỗi lần quay lại tab, tải lại dữ liệu và chỉ cập nhật màn hình khi có thay đổi. */
+  var refreshing = false, lastHeavyPoll = {};
+  async function refreshAll() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      var cols = Object.keys(collectionListeners);
+      for (var i = 0; i < cols.length; i++) {
+        if (cols[i] === "orders" || cols[i] === "transfer") { if (Date.now() - (lastHeavyPoll[cols[i]] || 0) < 60000) continue; lastHeavyPoll[cols[i]] = Date.now(); }
+        await notifyCollection(cols[i], true);
+      }
+      var dps = Object.keys(docListeners);
+      for (var j = 0; j < dps.length; j++) await notifyDoc(dps[j], true);
+    } catch (e) {}
+    refreshing = false;
+  }
+  try {
+    setInterval(function () {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      refreshAll();
+    }, 10000);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") refreshAll();
+    });
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", refreshAll);
+      window.addEventListener("online", refreshAll);
+    }
+  } catch (e) {}
 
   function createColRef(col) {
     return {
@@ -846,84 +752,12 @@
     }
   };
 
-  // Helper rút gọn ngữ cảnh cho Trợ lý AI (tránh gửi chuỗi thô quá dài gây ngộp model)
-  async function buildAssistantContext(rawUiContext) {
-    var auth = getAuth();
-    var role = isAsm() ? "ASM" : "QLCH";
-    var assignedStore = getAssignedStoreCode();
-
-    var tasksSnap = await fetchCollectionDocs("tasks").catch(function () {
-      return { docs: [] };
-    });
-    var compSnap = await fetchCollectionDocs("completions").catch(function () {
-      return { docs: [] };
-    });
-
-    var tasks = (tasksSnap.docs || []).map(function (d) {
-      var item = d.data() || {};
-      return {
-        id: item.id,
-        title: item.title,
-        kind: item.kind,
-        store: item.store,
-        due: item.due,
-        status: item.status
-      };
-    });
-
-    var completions = (compSnap.docs || []).slice(-80).map(function (d) {
-      var item = d.data() || {};
-      return {
-        taskId: item.taskId,
-        store: item.store,
-        at: item.at,
-        by: item.by || item.employee || item.user || ""
-      };
-    });
-
-    var compactUi =
-      typeof rawUiContext === "string"
-        ? rawUiContext.slice(0, 12000)
-        : rawUiContext
-          ? JSON.stringify(rawUiContext).slice(0, 12000)
-          : "";
-
-    return {
-      role: role,
-      assignedStore: assignedStore,
-      userId:
-        (auth.profile && auth.profile.id) ||
-        (auth.session && auth.session.user && auth.session.user.id) ||
-        "",
-      tasksCount: tasks.length,
-      tasks: tasks.slice(0, 60),
-      completionsCount: completions.length,
-      completions: completions,
-      uiContextExcerpt: compactUi
-    };
-  }
-
-  window.claudeAuth = {
-    changePassword: updateCurrentUserPassword,
-    openResetPasswordModal: openResetPasswordModal
-  };
-
-  window.claudeAssistant = {
-    buildContext: buildAssistantContext
-  };
-
   window.claude = {
     use: async function (ns) {
-      getClient();
       if (!getClient() || !getAuth().session) return null;
       if (ns === "user") return createUserNs();
       if (ns === "db") return dbAdapter;
       return null;
     }
   };
-
-  // Tự động gắn listener ngay khi load script nếu supabaseClient đã có sẵn
-  if (window.supabaseClient) {
-    getClient();
-  }
 })();
