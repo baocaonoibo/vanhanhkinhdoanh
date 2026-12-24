@@ -114,7 +114,8 @@ function targets(t){return t.store==="all"?STORES.map(function(s){return s.id;})
 function compKey(t){return isRule(t)?occDate(t):"x";}
 function isDoneAt(t,s,k){var m=comps[t.id];return !!(m&&m[s]&&m[s][k]);}
 function proofOf(t,s){var m=comps[t.id],v=m&&m[s]&&m[s][compKey(t)];return (v&&v.p)||"";}
-function doneLateAt(t,s,k){var m=comps[t.id],v=m&&m[s]&&m[s][k];v=v&&v.at;if(!v)return false;var d=new Date(v);if(isNaN(d))return false;return d>atTime(pdate(isRule(t)?k:t.due),t.dueTime);}
+function waivedAt(t,s,k){var m=comps[t.id];return !!(m&&m[s]&&m[s]["w-"+k]);}
+function doneLateAt(t,s,k){var m=comps[t.id],v=m&&m[s]&&m[s][k];v=v&&v.at;if(!v||waivedAt(t,s,k))return false;var d=new Date(v);if(isNaN(d))return false;return d>atTime(pdate(isRule(t)?k:t.due),t.dueTime);}
 function lateDoneCount(t){var k=compKey(t),n=0;targets(t).forEach(function(s){if(doneLateAt(t,s,k))n++;});return n;}
 function lateAny(t){return isLate(t)||lateDoneCount(t)>0;}
 function doneCount(t){var k=compKey(t),n=0;targets(t).forEach(function(s){if(isDoneAt(t,s,k))n++;});return n;}
@@ -140,7 +141,8 @@ function storeChips(t){
   var h='<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
   tg.slice().sort(function(a,b){return +a-+b;}).forEach(function(sid){
     var done=isDoneAt(t,sid,k),lt=done&&doneLateAt(t,sid,k),c,mk,txt;
-    if(done){c=lt?"lt":"ok";mk=lt?"✓ trễ":"✓";txt=(lt?"Hoàn thành trễ":"Đã hoàn thành")+atLabel(t,sid,k);}
+    if(done){c=lt?"lt":"ok";mk=lt?"✓ trễ":"✓";txt=(lt?"Hoàn thành trễ":"Đã hoàn thành")+atLabel(t,sid,k)+(waivedAt(t,sid,k)?" (đã xóa trễ hạn)":"");}
+    else if(over&&waivedAt(t,sid,k)){c="wv";mk="⊘";txt="Chưa hoàn thành, đã xóa trễ hạn";}
     else if(over){c="no";mk="✕";txt="Chưa hoàn thành, đã quá hạn";}
     else{c="wt";mk="–";txt="Chưa hoàn thành, chưa tới hạn";}
     var nm=byId[sid]?byId[sid].n:"";
@@ -170,6 +172,7 @@ function dySelect(){return '<select id="tDy"><option value="">Không chọn</opt
 function mdSelect(){var a=[];for(var i=1;i<=31;i++)a.push([i,"Ngày "+i]);return msBox("tMd","Tháng",a,"ms-col ms-tall");}
 function isLate(t){
   if(!t||taskDone(t)||!effDue(t))return false;
+  var kk=compKey(t);if(!scopeTargets(t).some(function(s){return !isDoneAt(t,s,kk)&&!waivedAt(t,s,kk);}))return false;
   var d=new Date();
   return (effDue(t)+"T"+(t.dueTime||"23:59"))<(dstr(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes()));
 }
@@ -584,7 +587,7 @@ function fillTasks(){
   el.innerHTML=h;
   Object.keys(keepPf).forEach(function(k){var i=document.getElementById(k);if(i&&i.getAttribute("data-s")===keepPf[k].s)i.value=keepPf[k].v;});
 }
-var tlF={from:"",to:""};
+var tlF={from:"",to:""},histRows=[];
 /* Xem lại công việc trong khoảng ngày: mỗi lần đến hạn của một việc là một dòng, kèm tình trạng từng cửa hàng */
 function fillHistory(el,fs,fst,kind){
   var today=dstr(new Date()),now=new Date();
@@ -602,9 +605,9 @@ function fillHistory(el,fs,fst,kind){
         if(isDoneAt(t,sid,key)){
           var cv=comps[t.id]&&comps[t.id][sid]&&comps[t.id][sid][key],cd=cv&&cv.at?new Date(cv.at):null,ct2="";
           if(cd&&!isNaN(cd.getTime()))ct2=pad(cd.getHours())+":"+pad(cd.getMinutes())+" "+pad(cd.getDate())+"/"+pad(cd.getMonth()+1);
-          return {sid:sid,c:doneLateAt(t,sid,key)?"lt":"ok",at:ct2};
+          return {sid:sid,c:doneLateAt(t,sid,key)?"lt":"ok",at:ct2,w:waivedAt(t,sid,key)};
         }
-        return {sid:sid,c:over?"no":"wt"};
+        return {sid:sid,c:over?(waivedAt(t,sid,key)?"wv":"no"):"wt"};
       });
       var nd=sts.filter(function(x){return x.c==="ok"||x.c==="lt";}).length,nl=sts.filter(function(x){return x.c==="lt"||x.c==="no";}).length;
       if(fst==="open"&&nd===sts.length)return;
@@ -615,11 +618,14 @@ function fillHistory(el,fs,fst,kind){
   });
   rows.sort(function(a,b){return (b.d+(b.t.dueTime||"23:59")).localeCompare(a.d+(a.t.dueTime||"23:59"));});
   var span=tlF.from===tlF.to?fdmy(tlF.from):fdmy(tlF.from)+" – "+fdmy(tlF.to);
+  histRows=rows;
   if(!rows.length){el.innerHTML='<div class="empty">Không có công việc nào trong khoảng '+esc(span)+' khớp bộ lọc.</div>';return;}
   var tot=0,dn=0,lt=0,no=0;
   rows.forEach(function(r){r.sts.forEach(function(x){tot++;if(x.c==="ok"||x.c==="lt")dn++;if(x.c==="lt")lt++;if(x.c==="no")no++;});});
   var cap=300,shown=rows.slice(0,cap);
   var h='<div class="lbl" style="margin-bottom:8px">'+esc(span)+' · '+rows.length+' lượt việc · '+dn+'/'+tot+' lượt cửa hàng hoàn thành · '+lt+' hoàn thành trễ · '+no+' chưa làm, quá hạn</div>';
+  var nLate=0;rows.forEach(function(r){r.sts.forEach(function(x){if(x.c==="lt"||x.c==="no")nLate++;});});
+  if(canEdit&&nLate)h+='<div class="wvbar"><button type="button" class="btn ghost" data-act="waiveall">Xóa trễ hạn '+(fs?'cửa hàng '+esc(fs):'cả khu vực')+' ('+nLate+' lượt)</button></div>';
   shown.forEach(function(r){
     var t=r.t,s=byId[t.store],wd=WD[(pdate(r.d).getDay()+6)%7],all=r.sts.length;
     h+='<div class="task"><div class="h"><strong>'+esc(t.title)+'</strong><span class="meta">'
@@ -629,13 +635,18 @@ function fillHistory(el,fs,fst,kind){
      +(t.note?'<div class="note">'+esc(t.note)+'</div>':"")
      +'<div class="sc" role="group" aria-label="Tình trạng theo cửa hàng">';
     r.sts.forEach(function(x){
-      var nm=byId[x.sid]?byId[x.sid].n:"",mk=(x.c==="ok"?"✓":x.c==="lt"?"✓ trễ":x.c==="no"?"✕":"–")+"";
-      var txt=x.c==="ok"?"Đã hoàn thành":x.c==="lt"?"Hoàn thành trễ":x.c==="no"?"Chưa hoàn thành, đã quá hạn":"Chưa tới hạn";
+      var nm=byId[x.sid]?byId[x.sid].n:"",mk=(x.c==="ok"?(x.w?"✓ ⊘":"✓"):x.c==="lt"?"✓ trễ":x.c==="no"?"✕":x.c==="wv"?"⊘":"–")+"";
+      var txt=x.c==="ok"?(x.w?"Hoàn thành, đã xóa trễ hạn":"Đã hoàn thành"):x.c==="lt"?"Hoàn thành trễ":x.c==="no"?"Chưa hoàn thành, đã quá hạn":x.c==="wv"?"Chưa hoàn thành, đã xóa trễ hạn":"Chưa tới hạn";
       var info=x.sid+" - "+nm+": "+txt+(x.c==="ok"||x.c==="lt"?atLabel(t,x.sid,r.key):"");
-      if(canEdit)h+='<button type="button" class="'+x.c+'" data-act="chipinfo" data-info="'+esc(info)+'" title="'+esc(info)+'">'+esc(x.sid)+" "+mk+'</button>';
+      if(canEdit){
+        var wm=(x.c==="lt"||x.c==="no")?"add":((x.c==="wv"||x.w)?"del":"");
+        if(wm)h+='<button type="button" class="'+x.c+' canw" data-act="waive" data-w="'+wm+'" data-id="'+esc(t.id)+'" data-store="'+esc(x.sid)+'" data-key="'+esc(r.key)+'" data-info="'+esc(info)+'" title="'+esc(info+(wm==="add"?" · Bấm để xóa trễ hạn":" · Bấm để hoàn tác xóa trễ hạn"))+'">'+esc(x.sid)+" "+mk+'</button>';
+        else h+='<button type="button" class="'+x.c+'" data-act="chipinfo" data-info="'+esc(info)+'" title="'+esc(info)+'">'+esc(x.sid)+" "+mk+'</button>';
+      }
       else h+='<span class="'+x.c+'" title="'+esc(info)+'">'+esc(x.sid)+" "+mk+(x.at?" · "+x.at:"")+'</span>';
     });
     h+='</div>';
+    if(canEdit&&r.sts.some(function(x){return x.c==="lt"||x.c==="no";}))h+='<button type="button" class="btn ghost wvbtn" data-act="waivecard" data-id="'+esc(t.id)+'" data-key="'+esc(r.key)+'">Xóa trễ hạn cả lượt này</button>';
     var pf=[];
     r.sts.forEach(function(x){var m=comps[t.id],v=m&&m[x.sid]&&m[x.sid][r.key],u=safeUrl(v&&v.p);if(u)pf.push('<a class="lkopen" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Link nghiệm thu '+esc(x.sid)+'</a>');});
     if(pf.length)h+='<div class="pf">'+pf.join(" ")+'</div>';
@@ -643,6 +654,35 @@ function fillHistory(el,fs,fst,kind){
   });
   if(rows.length>cap)h+='<div class="empty">Đang hiện '+cap+' dòng mới nhất trong '+rows.length+'. Thu hẹp khoảng ngày để xem đầy đủ.</div>';
   el.innerHTML=h;
+}
+function waiveClick(b,act){
+  if(!canEdit)return;
+  if(!b.dataset.armed){
+    b.dataset.armed="1";b.dataset.orig=b.textContent;
+    b.textContent=act==="waive"?(b.dataset.w==="del"?"Hoàn tác?":"Xóa trễ?"):"Bấm lại để xác nhận";
+    setTimeout(function(){if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.orig||b.textContent;}},3500);
+    return;
+  }
+  delete b.dataset.armed;
+  var items=[],del=false;
+  if(act==="waive"){del=b.dataset.w==="del";items.push({id:b.dataset.id,store:b.dataset.store,key:b.dataset.key});}
+  else histRows.forEach(function(r){
+    if(act==="waivecard"&&!(r.t.id===b.dataset.id&&r.key===b.dataset.key))return;
+    r.sts.forEach(function(x){if(x.c==="lt"||x.c==="no")items.push({id:r.t.id,store:x.sid,key:r.key});});
+  });
+  applyWaive(items,del);
+}
+/* Xóa trễ hạn: ghi một bản ghi "w-<kỳ>" cạnh bản ghi hoàn thành. Chỉ ASM ghi được. */
+async function applyWaive(items,del){
+  if(!db||!items.length)return;
+  var ok=0,fail=0;
+  await Promise.all(items.map(function(it){
+    var did=it.id+"__"+it.store+"__w-"+it.key;
+    var p;
+    try{p=del?db.doc("completions/"+did).delete():db.doc("completions/"+did).set({taskId:it.id,store:it.store,key:"w-"+it.key,at:new Date().toISOString(),by:myUid,waive:1});}catch(e){fail++;return Promise.resolve();}
+    return Promise.resolve(p).then(function(){ok++;},function(){fail++;});
+  }));
+  toast(fail?("Đã xử lý "+ok+" lượt, "+fail+" lượt chưa lưu được"):(del?"Đã hoàn tác ":"Đã xóa trễ hạn ")+ok+" lượt",3000);
 }
 function vHistory(){
   return '<div style="margin-bottom:6px"><a class="back" href="#cong-viec">← Công việc</a></div><h2 class="ptitle">Lịch sử hoàn thành</h2>'
@@ -757,7 +797,7 @@ function calcStats(){
       var key=isRule(t)?d:"x",late=atTime(pdate(d),t.dueTime)<now;
       targets(t).forEach(function(s){
         var r=rows[s];if(!r)return;r.tot++;
-        if(isDoneAt(t,s,key)){r.done++;if(doneLateAt(t,s,key)){r.late++;r.dl++;}}else if(late)r.late++;
+        if(isDoneAt(t,s,key)){r.done++;if(doneLateAt(t,s,key)){r.late++;r.dl++;}}else if(late&&!waivedAt(t,s,key))r.late++;
       });
     });
   });
@@ -1419,6 +1459,7 @@ document.getElementById("main").addEventListener("click",function(e){
   if(act==="done"){var cs=b.closest(".acts").querySelector(".csel"),t0=tasks.filter(function(x){return x.id===id;})[0];var pin=document.getElementById("pf_"+id);toggleDone(id,cs?cs.value:(t0?t0.store:""),pin?pin.value:"");}
   else if(act==="pickstore"){doSel[id]=b.dataset.store;fillTasks();if(b.dataset.info)toast(b.dataset.info,4500);}
   else if(act==="chipinfo"){toast(b.dataset.info,4500);}
+  else if(act==="waive"||act==="waivecard"||act==="waiveall"){waiveClick(b,act);}
   else if(act==="del"){
     if(b.dataset.armed){delTask(id);}
     else{b.dataset.armed="1";b.textContent="Bấm lại để xóa";setTimeout(function(){if(b.isConnected){delete b.dataset.armed;b.textContent="Xóa";}},3000);}
