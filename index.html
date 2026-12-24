@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Điều hành khu vực</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261224b">
+<link rel="stylesheet" href="css/style.css?v=20261224c">
 <style>
   .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
   .auth-gate[hidden]{display:none}
@@ -37,9 +37,10 @@
   .auth-back{margin-top:14px;text-align:center}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js?v=20261224c"></script>
 <script>
-  const SUPABASE_URL = 'https://rynjaqzammaeoscmpccv.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_DCBwuUdv2Pv4pGij-drjHA_9psd2rWL';
+  const SUPABASE_URL = window.DH_SUPABASE.url;
+  const SUPABASE_ANON_KEY = window.DH_SUPABASE.key;
 
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   window.supabaseClient = supabaseClient;
@@ -187,7 +188,7 @@
 
     ['js/backend.js', 'js/app.js'].forEach((src) => {
       const s = document.createElement('script');
-      s.src = src + '?v=20261224b'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
+      s.src = src + '?v=20261224c'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
       s.async = false;
       document.body.appendChild(s);
     });
