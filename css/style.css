@@ -434,3 +434,9 @@ table.trt{min-width:0;width:100%}
 .robar .rohint,.robar .rolock{margin:0}
 .rolock{color:var(--muted);font-size:13px}
 .rohint2{color:var(--muted);font-size:12.5px}
+
+.sc button.wv,.sc span.wv{color:var(--muted);border-style:dashed;background:#f4f4f4}
+.sc button.canw:hover{outline:2px solid var(--fg);outline-offset:1px}
+.wvbar{margin:0 0 10px}
+.wvbtn{margin-top:8px}
+button[data-armed]{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
