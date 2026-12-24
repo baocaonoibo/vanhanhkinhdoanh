@@ -355,11 +355,11 @@
     if (col === "orders" || col === "transfer") {
       var opfx = col + "/";
       var oseen = {}, odocs = [], now0 = new Date();
-      for (var mi = 0; mi < 4; mi++) {
+      for (var mi = 0; mi < 3; mi++) {
         var md = new Date(now0.getFullYear(), now0.getMonth() - mi, 1);
         var mk = md.getFullYear() + "-" + ("0" + (md.getMonth() + 1)).slice(-2);
-        var oq = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", opfx + "%-" + mk).order("created_at", { ascending: false }).limit(300);
-        if (oq.error) { if (!odocs.length && mi === 3) return { docs: [], error: oq.error }; continue; }
+        var oq = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", opfx + "%-" + mk).order("created_at", { ascending: false }).limit(30);
+        if (oq.error) { if (!odocs.length && mi === 2) return { docs: [], error: oq.error }; continue; }
         (oq.data || []).forEach(function (row) {
           var act = String(row.action_type || "");
           if (oseen[act]) return;
@@ -373,7 +373,7 @@
 
     if (col === "roster") {
       var rrows = [];
-      var rr = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", "roster/%").order("created_at", { ascending: false }).limit(1000);
+      var rr = await sb.from("activity_logs").select("action_type, details, created_at").like("action_type", "roster/%").gte("created_at", new Date(Date.now() - 45 * 864e5).toISOString()).order("created_at", { ascending: false }).limit(250);
       if (rr.error) return { docs: [], error: rr.error };
       rrows = rr.data || [];
       var rc = await sb.from("activity_logs").select("action_type, details, created_at").eq("action_type", "roster/config").order("created_at", { ascending: false }).limit(1);
@@ -686,15 +686,18 @@
   }
 
   /* Tự làm mới dữ liệu để ASM thấy cập nhật của quản lý cửa hàng mà không cần bấm F5.
-     Cứ 10 giây (khi tab đang mở) và mỗi lần quay lại tab, tải lại dữ liệu và chỉ cập nhật màn hình khi có thay đổi. */
+     Cứ 60 giây (khi tab đang mở; số liệu nặng 5 phút/lần, để tiết kiệm băng thông Supabase) và mỗi lần quay lại tab, tải lại dữ liệu và chỉ cập nhật màn hình khi có thay đổi. */
   var refreshing = false, lastHeavyPoll = {};
-  async function refreshAll() {
+  var lastAll = 0;
+  async function refreshAll(force) {
     if (refreshing) return;
+    if (!force && Date.now() - lastAll < 45000) return;
+    lastAll = Date.now();
     refreshing = true;
     try {
       var cols = Object.keys(collectionListeners);
       for (var i = 0; i < cols.length; i++) {
-        if (cols[i] === "orders" || cols[i] === "transfer") { if (Date.now() - (lastHeavyPoll[cols[i]] || 0) < 60000) continue; lastHeavyPoll[cols[i]] = Date.now(); }
+        if (cols[i] === "orders" || cols[i] === "transfer" || cols[i] === "roster") { if (Date.now() - (lastHeavyPoll[cols[i]] || 0) < 300000) continue; lastHeavyPoll[cols[i]] = Date.now(); }
         await notifyCollection(cols[i], true);
       }
       var dps = Object.keys(docListeners);
@@ -702,19 +705,7 @@
     } catch (e) {}
     refreshing = false;
   }
-  try {
-    setInterval(function () {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      refreshAll();
-    }, 10000);
-    if (typeof document !== "undefined") document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "visible") refreshAll();
-    });
-    if (typeof window !== "undefined") {
-      window.addEventListener("focus", refreshAll);
-      window.addEventListener("online", refreshAll);
-    }
-  } catch (e) {}
+  /* Đã tắt tự làm mới để tiết kiệm băng thông Supabase: muốn thấy dữ liệu mới thì bấm F5. */
 
   function createColRef(col) {
     return {
