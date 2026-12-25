@@ -1893,7 +1893,11 @@ route();
     var sb=window.supabaseClient;
     if(sb&&sb.functions){
       var res=await sb.functions.invoke("ask-assistant",{body:{messages:turns,context:ctx,system:SYS}});
-      if(res.error)throw new Error("fn");
+      if(res.error){
+        var fd="";
+        try{var cx=res.error.context;if(cx&&cx.status){fd=String(cx.status);try{var tx=await cx.clone().text();if(tx)fd+=" "+tx.slice(0,160);}catch(e1){}}else if(res.error.message){fd=String(res.error.message).slice(0,160);}}catch(e2){}
+        throw new Error("fn:"+fd);
+      }
       var raw=(res.data&&(res.data.reply||res.data.answer||res.data.text))||"";
       if(raw)return formatReply(raw);
       if(res.data&&res.data.error)throw new Error("srv:"+res.data.error);
@@ -1917,7 +1921,7 @@ route();
       var a=await ask();w.className="aim b";w.textContent=a||"Em chưa có câu trả lời.";hist.push({role:"assistant",content:w.textContent});
     }catch(e){
       hist.pop();w.className="aim b err";
-      w.textContent=e.message==="fn"?"Trợ lý AI chưa kết nối được máy chủ. Kiểm tra hàm ask-assistant đã được triển khai trên Supabase và anh/chị đã đăng nhập.":(String(e.message).indexOf("srv:")===0?"Trợ lý AI báo lỗi: "+e.message.slice(4):"Em chưa trả lời được lúc này, anh/chị thử lại sau nhé.");
+      w.textContent=String(e.message).indexOf("fn")===0?"Trợ lý AI chưa kết nối được máy chủ"+(e.message.length>3?" (chi tiết: "+e.message.slice(3)+")":"")+". Kiểm tra hàm ask-assistant đã được triển khai trên Supabase (đúng dự án đang dùng) và anh/chị đã đăng nhập.":(String(e.message).indexOf("srv:")===0?"Trợ lý AI báo lỗi: "+e.message.slice(4):"Em chưa trả lời được lúc này, anh/chị thử lại sau nhé.");
     }
     busy=false;sendB.disabled=false;inp.focus();
   }
