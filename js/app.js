@@ -1159,12 +1159,16 @@ function roBar(){
   var code=st[0].id,ws=rostWeek;
   if(roLocked(ws,code)){el.innerHTML='<p class="rolock">Lịch tuần này đã được lưu. Chỉ ASM mới chỉnh sửa được, liên hệ ASM nếu cần đổi ca.</p>';return;}
   var n=roDays(ws,code).filter(function(x){return x;}).length;
-  el.innerHTML=n===7?'<button type="button" class="btn" id="roSave">Lưu lịch làm việc</button><span class="rohint2">Sau khi lưu, cửa hàng không tự sửa được nữa.</span>':'<p class="rohint">Chọn ca cho đủ 7 ngày, còn '+(7-n)+' ngày. Khi đủ sẽ hiện nút Lưu lịch làm việc.</p>';
+  if(n===7)roErr=false;
+  el.innerHTML='<button type="button" class="btn" id="roSave">Lưu lịch làm việc</button>'
+    +(roErr&&n<7?'<p class="roerr">Lưu không thành công: chưa xếp đủ lịch làm việc 7 ngày trong tuần (còn '+(7-n)+' ngày).</p>':'<span class="rohint2">Cần xếp đủ 7 ngày mới lưu được. Sau khi lưu, cửa hàng không tự sửa được nữa.</span>');
 }
+var roErr=false;
 function roSaveWeek(btn){
   var st=roMyStores();if(!st.length)return;
   var code=st[0].id,ws=rostWeek,days=roDays(ws,code);
-  if(days.some(function(x){return !x;})){toast("Cần chọn đủ ca cho 7 ngày");return;}
+  var thieu=days.filter(function(x){return !x;}).length;
+  if(thieu){roErr=true;roBar();toast("Lưu không thành công: chưa xếp đủ lịch làm việc 7 ngày trong tuần (còn "+thieu+" ngày)",4500);return;}
   if(!db){toast("Chưa kết nối dữ liệu, chưa lưu được");return;}
   btn.disabled=true;
   db.doc("roster/w-"+ws+"-"+code).set({week:ws,store:code,days:days,locked:true,by:myUid,at:new Date().toISOString()})
