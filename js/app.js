@@ -843,7 +843,7 @@ function calcStats(){
       var key=isRule(t)?d:"x",late=atTime(pdate(d),t.dueTime)<now;
       targets(t).forEach(function(s){
         var r=rows[s];if(!r)return;r.tot++;
-        if(isDoneAt(t,s,key)){r.done++;if(doneLateAt(t,s,key)){r.late++;r.dl++;}}else if(late&&!waivedAt(t,s,key))r.late++;
+        if(isDoneAt(t,s,key)){r.done++;if(doneLateAt(t,s,key)){r.late++;r.dl++;}}else if(waivedAt(t,s,key)){r.done++;}else if(late)r.late++;
       });
     });
   });
