@@ -227,9 +227,54 @@ function vPerm(){
   return '<h2 class="ptitle">Phân quyền</h2>'
    +'<section class="panel"><h2>Quản lý cửa hàng được xem và làm gì</h2><p class="sub2" style="margin:0">ASM luôn có đủ quyền. Mỗi người được chọn cửa hàng phụ trách, các mục được xem và có được đánh dấu hoàn thành công việc hay không. Người chưa có tên trong danh sách dùng quyền mặc định. Phân quyền này quyết định những gì trang hiển thị cho từng người. Muốn chặn hẳn người nào đó mở trang, anh bỏ họ khỏi mục Chia sẻ của Claude.</p></section>'
    +'<section class="panel"><h2>Quyền mặc định <small>cho người chưa được thêm bên dưới</small></h2><div id="pDef"></div></section>'
+   +vPwPanel()
    +'<section class="panel"><h2>Thêm người</h2><div class="filters"><input type="text" id="pQ" placeholder="Tìm theo tên" autocomplete="off" style="flex:1 1 220px"></div><div id="pHits"><div class="empty">Gõ tên người đã được mời vào trang.</div></div></section>'
    +'<section class="panel"><h2>Người đã phân quyền <small id="pCnt"></small></h2><div id="pList"></div></section>';
 }
+function vPwPanel(){
+  return '<section class="panel"><h2>Đổi mật khẩu tài khoản <small>ASM đổi trực tiếp, không cần email hay số điện thoại</small></h2><div class="pwf">'
+   +'<label>Tài khoản<select id="pwUser"><option value="">Đang tải danh sách…</option></select></label>'
+   +'<label>Mật khẩu mới<input type="password" id="pwNew" autocomplete="new-password" placeholder="Ít nhất 8 ký tự"></label>'
+   +'<label>Nhập lại mật khẩu mới<input type="password" id="pwNew2" autocomplete="new-password"></label>'
+   +'<label class="chk"><input type="checkbox" id="pwShow"> Hiện mật khẩu</label>'
+   +'<div><button type="button" class="btn" id="pwGo">Đổi mật khẩu</button></div><div class="sub2" id="pwMsg" role="status"></div></div></section>';
+}
+async function fillPwUsers(){
+  var sel=document.getElementById("pwUser");if(!sel||sel.dataset.ok)return;
+  var sb=window.supabaseClient;
+  if(!sb||!sb.functions){sel.innerHTML='<option value="">Chỉ dùng được trên trang chạy với Supabase</option>';return;}
+  var r=null;try{r=await sb.from("profiles").select("id, full_name, email, role").order("email");}catch(e){}
+  if(!r||r.error||!r.data){sel.innerHTML='<option value="">Chưa tải được danh sách tài khoản</option>';return;}
+  sel.innerHTML='<option value="">Chọn tài khoản…</option>'+r.data.map(function(u){return '<option value="'+esc(u.id)+'">'+esc((u.email||u.id)+(u.full_name?" - "+u.full_name:"")+(u.role?" ("+u.role+")":""))+'</option>';}).join("");
+  sel.dataset.ok="1";
+}
+async function pwGo(b){
+  if(!canEdit)return;
+  var msg=document.getElementById("pwMsg"),sel=document.getElementById("pwUser"),p1=document.getElementById("pwNew"),p2=document.getElementById("pwNew2");
+  if(!msg||!sel||!p1||!p2)return;
+  function say(t,bad){msg.textContent=t;msg.style.color=bad?"var(--bad)":"var(--good)";}
+  function reset(){delete b.dataset.armed;b.textContent="Đổi mật khẩu";b.disabled=false;}
+  if(!sel.value){say("Chọn tài khoản cần đổi mật khẩu.",1);return;}
+  if(p1.value.length<8){say("Mật khẩu mới cần ít nhất 8 ký tự.",1);return;}
+  if(p1.value!==p2.value){say("Hai lần nhập mật khẩu chưa giống nhau.",1);return;}
+  if(!b.dataset.armed){
+    b.dataset.armed="1";b.textContent="Bấm lại để xác nhận";
+    say("Sẽ đổi mật khẩu của: "+sel.options[sel.selectedIndex].text,0);msg.style.color="var(--fg)";
+    setTimeout(function(){if(b.isConnected&&b.dataset.armed)reset();},5000);return;
+  }
+  b.disabled=true;b.textContent="Đang đổi…";
+  var sb=window.supabaseClient,who=sel.options[sel.selectedIndex].text;
+  try{
+    var res=await sb.functions.invoke("admin-set-password",{body:{user_id:sel.value,password:p1.value}});
+    if(res.error){say("Chưa kết nối được máy chủ. Kiểm tra hàm admin-set-password đã được triển khai trên Supabase (đúng dự án đang dùng).",1);}
+    else if(res.data&&res.data.error){say(res.data.error,1);}
+    else if(res.data&&res.data.ok){say("Đã đổi mật khẩu của "+who+". Gửi mật khẩu mới cho người đó.",0);p1.value="";p2.value="";toast("Đã đổi mật khẩu");}
+    else say("Máy chủ không trả kết quả rõ ràng. Thử lại sau.",1);
+  }catch(e){say("Chưa đổi được mật khẩu. Thử lại sau.",1);}
+  reset();
+}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#pwGo");if(b)pwGo(b);});
+document.addEventListener("change",function(e){if(e.target&&e.target.id==="pwShow"){var t=e.target.checked?"text":"password";["pwNew","pwNew2"].forEach(function(i){var x=document.getElementById(i);if(x)x.type=t;});}});
 function permEditor(pid,p,note){
   var all=p.stores==="all",sel=all?[]:(p.stores||[]),tabs=p.tabs||[];
   var h='<div class="pe" data-pid="'+esc(pid)+'">';
@@ -261,6 +306,7 @@ async function savePerm(pid,o){
 }
 async function fillPerm(){
   var d=document.getElementById("pDef");if(!d)return;
+  fillPwUsers();
   d.innerHTML=permEditor("default",permDefault||PERMDEF,"");
   var ids=Object.keys(permDocs),names={};
   if(userNs&&ids.length){try{names=await userNs.profiles(ids);}catch(e){}}
