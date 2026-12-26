@@ -296,11 +296,22 @@
 
     if (col === "completions") {
       var mergedComp = {};
-      var rCompLog = await sb
-        .from("activity_logs")
-        .select("id, action_type, details, created_at")
-        .like("action_type", "completions/%")
-        .order("created_at", { ascending: true });
+      /* Supabase chỉ trả tối đa 1000 dòng/lần: phải đọc từng trang, nếu không các lượt hoàn thành MỚI (xếp cuối) bị cắt mất */
+      var compRows = [], compErr = null;
+      for (var pg = 0; pg < 40; pg++) {
+        var pr = await sb
+          .from("activity_logs")
+          .select("id, action_type, details, created_at")
+          .like("action_type", "completions/%")
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(pg * 1000, pg * 1000 + 999);
+        if (pr.error) { compErr = pr.error; break; }
+        var pd = Array.isArray(pr.data) ? pr.data : [];
+        compRows = compRows.concat(pd);
+        if (pd.length < 1000) break;
+      }
+      var rCompLog = { error: compErr, data: compRows };
       if (!rCompLog.error && Array.isArray(rCompLog.data)) {
         rCompLog.data.forEach(function (lrow) {
           var p = parseDetails(lrow.details);
