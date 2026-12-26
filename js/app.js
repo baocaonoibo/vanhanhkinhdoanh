@@ -926,7 +926,7 @@ async function toggleDone(id,store,proof){
       await db.doc("completions/"+did).delete();
       try{await db.doc("completions/"+old).delete();}catch(e1){}
     }else await db.doc("completions/"+did).set({taskId:id,store:store,key:key,at:new Date().toISOString(),proof:proof});
-  }catch(e){toast("Chưa lưu được. Bạn có thể không có quyền cập nhật.");}
+  }catch(e){var em=e&&(e.message||e.details||e.hint||e.code)||"";console.error("toggleDone",e);toast("Chưa lưu được"+(em?" ("+em+")":". Bạn có thể không có quyền cập nhật."),6000);}
 }
 async function saveProof(id,store,proof,quiet){
   if(!db)return;

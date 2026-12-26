@@ -250,7 +250,7 @@
         details: detailsVal
       };
       var rl2 = await sb.from("activity_logs").insert(retryRow);
-      if (rl2.error) throw rl2.error;
+      if (rl2.error) { try{console.error("activity_logs insert",rl2.error,rl2.status);}catch(_e){} var er=new Error((rl2.error.message||"Lỗi ghi dữ liệu")+(rl2.status?" ["+rl2.status+"]":"")); throw er; }
     }
   }
 
