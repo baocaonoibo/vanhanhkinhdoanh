@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Điều hành khu vực</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261226b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Montserrat:wght@500;600;800;900&family=Barlow+Condensed:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css?v=20261228h">
 <style>
   .auth-gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fff}
   .auth-gate[hidden]{display:none}
@@ -37,7 +37,7 @@
   .auth-back{margin-top:14px;text-align:center}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js?v=20261226b"></script>
+<script src="js/config.js?v=20261228h"></script>
 <script>
   const SUPABASE_URL = window.DH_SUPABASE.url;
   const SUPABASE_ANON_KEY = window.DH_SUPABASE.key;
@@ -153,6 +153,7 @@
     <a href="#van-hanh-lich-lam-viec" data-t="van-hanh" data-sub="lich-lam-viec" role="menuitem">Lịch làm việc QLCH</a>
     <a href="#van-hanh-du-lieu-don-hang" data-t="van-hanh" data-sub="du-lieu-don-hang" role="menuitem">Dữ liệu đơn hàng</a>
     <a href="#van-hanh-bao-cao-dieu-chuyen" data-t="van-hanh" data-sub="bao-cao-dieu-chuyen" role="menuitem">Báo cáo điều chuyển</a>
+    <a href="#van-hanh-in-sticker" data-t="van-hanh" data-sub="in-sticker" role="menuitem">In Sticker</a>
   </div>
   <main id="main"></main>
 </div>
@@ -189,7 +190,7 @@
 
     ['js/backend.js', 'js/app.js'].forEach((src) => {
       const s = document.createElement('script');
-      s.src = src + '?v=20261226b'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
+      s.src = src + '?v=20261228h'; /* đổi số phiên bản mỗi lần cập nhật để điện thoại tải bản mới */
       s.async = false;
       document.body.appendChild(s);
     });
