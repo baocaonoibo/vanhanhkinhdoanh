@@ -1174,7 +1174,7 @@ function vSticker(){
    +'<p class="rohint" style="margin:12px 0 0">Bấm vào chữ trên tem để sửa. Tem sẽ in đúng như đang hiển thị.</p>'
    +'<label class="skchk"><input type="checkbox" id="skSync"'+(STK.sync?" checked":"")+'> Sửa một tem, tất cả tem cùng đổi</label>'
    +'<button type="button" class="btn ghost" data-sk="reset" style="margin-top:12px">Đặt lại nội dung mẫu</button>'
-   +'<h3 class="skh3">Hướng dẫn in</h3><ul class="skguide"><li>Dùng trình duyệt Chrome hoặc Cốc Cốc để in.</li><li>Trong hộp thoại in, bấm <b>Cài đặt khác</b>.</li><li>Khổ giấy: chọn <b>A4</b>.</li><li>Lề: chọn <b>Không</b>.</li><li>Tùy chọn: tick <b>Đồ họa nền</b>.</li></ul></aside></div>';
+   +'<h3 class="skh3">Hướng dẫn in</h3><ul class="skguide"><li>Dùng trình duyệt Chrome hoặc Cốc Cốc để in.</li><li>Trong hộp thoại in, bấm <b>Cài đặt khác</b>.</li><li>Khổ giấy: chọn <b>A4</b>.</li><li>Lề: chọn <b>Không</b>.</li><li>Tùy chọn: tick <b>Đồ họa nền</b>.</li></ul><h3 class="skh3">Print guide (English)</h3><ul class="skguide"><li>Use Chrome or Cốc Cốc to print.</li><li>In the print dialog, click <b>More settings</b>.</li><li>Paper size: choose <b>A4</b>.</li><li>Margins: choose <b>None</b>.</li><li>Options: tick <b>Background graphics</b>.</li></ul></aside></div>';
 }
 function fillSticker(){
   var ed=STK.type&&stkSz(STK.type,STK.size);
