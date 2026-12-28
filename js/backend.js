@@ -363,6 +363,27 @@
       return { docs: rdocs, error: null };
     }
 
+    if (col === "library") {
+      var libRows = [], libErr = null;
+      for (var lpg = 0; lpg < 10; lpg++) {
+        var lr = await sb.from("activity_logs").select("id, action_type, details, created_at").like("action_type", "library/%").order("created_at", { ascending: true }).order("id", { ascending: true }).range(lpg * 1000, lpg * 1000 + 999);
+        if (lr.error) { libErr = lr.error; break; }
+        var ld = Array.isArray(lr.data) ? lr.data : [];
+        libRows = libRows.concat(ld);
+        if (ld.length < 1000) break;
+      }
+      if (libErr && !libRows.length) return { docs: [], error: libErr };
+      var libMap = {};
+      libRows.forEach(function (row) {
+        var pl = parseDetails(row.details);
+        if (!pl) return;
+        var lid = pl.id || String(row.action_type || "").slice("library/".length);
+        if (pl._deleted) { delete libMap[lid]; return; }
+        libMap[lid] = pl;
+      });
+      return { docs: Object.keys(libMap).map(function (k) { var pv = libMap[k]; return { id: k, data: function () { return pv; } }; }), error: null };
+    }
+
     if (col === "orders" || col === "transfer") {
       var opfx = col + "/";
       var oseen = {}, odocs = [], now0 = new Date();
@@ -609,7 +630,7 @@
         if (col === "roster") {
           await notifyCollection("roster");
         }
-        if (col === "orders" || col === "transfer") {
+        if (col === "orders" || col === "transfer" || col === "library") {
           await notifyCollection(col);
         }
         if (col === "report") {
@@ -645,6 +666,10 @@
             await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
           } catch (e2) {}
           await notifyCollection("tasks");
+        }
+        if (col === "library") {
+          await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
+          await notifyCollection("library");
         }
       },
       onSnapshot: function (cb) {
