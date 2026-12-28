@@ -1234,8 +1234,9 @@ window.addEventListener("resize",function(){if(tab==="van-hanh"&&sub==="in-stick
 })();
 /* ===== Thư viện tài liệu (Vận hành): danh sách đường dẫn, ASM thêm/sửa/xóa, mọi người mở hoặc tải về ===== */
 var LIB_BUCKET="tai-lieu",LIB_MAX=25*1024*1024;
+function libDate(t){var d=new Date(t);if(!t||isNaN(d))return "—";return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();}
 function libSize(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
-var LIB={docs:[],ready:false,q:"",g:"",edit:"",form:false};
+var LIB={sort:"at",dir:-1,docs:[],ready:false,q:"",g:"",edit:"",form:false};
 function libKind(u){
   var h="";try{h=new URL(u).hostname.replace(/^www\./,"");}catch(e){}
   var p="";try{p=new URL(u).pathname.toLowerCase();}catch(e2){}
@@ -1267,7 +1268,7 @@ function libSnap(snap){
 function vLibrary(){
   var h='<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Thư viện tài liệu</h2><section class="panel">'
    +'<div class="lbbar"><input type="text" id="lbQ" placeholder="Tìm tài liệu theo tên hoặc mô tả" value="'+esc(LIB.q)+'" autocomplete="off">'+(canEdit?'<button type="button" class="btn" data-lb="add">+ Thêm tài liệu</button>':'')+'</div>'
-   +'<div class="pre lbchips" id="lbG"></div>'
+   +'<div class="pre lbchips" id="lbG"></div><div class="lbsort" id="lbS"></div>'
    +(canEdit?'<div id="lbForm"></div>':'')
    +'<div id="lbList"></div></section>';
   return h;
@@ -1295,6 +1296,8 @@ function fillLib(){
   var ch='<button type="button" class="btn ghost" data-lb="grp" data-g="" aria-pressed="'+(!LIB.g)+'">Tất cả ('+LIB.docs.length+')</button>';
   names.forEach(function(g){ch+='<button type="button" class="btn ghost" data-lb="grp" data-g="'+esc(g)+'" aria-pressed="'+(LIB.g===g)+'">'+esc(g)+' ('+gs[g]+')</button>';});
   gEl.innerHTML=LIB.docs.length?ch:"";
+  var sEl=$("lbS");
+  if(sEl)sEl.innerHTML=LIB.docs.length?'Sắp xếp:'+[["name","Tên"],["at","Ngày cập nhật"],["size","Kích thước"]].map(function(o){var on2=LIB.sort===o[0];return '<button type="button" class="btn ghost" data-lb="sort" data-k="'+o[0]+'" aria-pressed="'+on2+'">'+o[1]+(on2?(LIB.dir>0?" ▲":" ▼"):"")+'</button>';}).join(""):"";
   var fe=$("lbForm");if(fe&&!(fe.firstChild&&LIB.form&&fe.getAttribute("data-k")===(LIB.edit||"new"))){fe.innerHTML=libFormHtml();fe.setAttribute("data-k",LIB.form?(LIB.edit||"new"):"");}
   var items=LIB.docs.filter(function(x){return (!LIB.g||(x.group||"Khác")===LIB.g)&&(!q||(x.title+" "+x.desc+" "+x.group).toLowerCase().indexOf(q)>=0);});
   var h="";
@@ -1305,11 +1308,11 @@ function fillLib(){
     var by={};items.forEach(function(x){(by[x.group||"Khác"]=by[x.group||"Khác"]||[]).push(x);});
     names.filter(function(g){return by[g];}).forEach(function(g){
       h+='<h3 class="lbgh">'+esc(g)+'</h3><div class="lbgrid">';
-      by[g].sort(function(a,b){return a.title.localeCompare(b.title,"vi");}).forEach(function(x){
+      by[g].sort(function(a,b){var r=LIB.sort==="name"?a.title.localeCompare(b.title,"vi"):LIB.sort==="size"?(a.size||0)-(b.size||0):String(a.at||"").localeCompare(String(b.at||""));return (r||a.title.localeCompare(b.title,"vi"))*(LIB.sort==="name"||r?LIB.dir:1);}).forEach(function(x){
         var isF=!!x.path,k=libKind(isF?"https://x.local/"+encodeURIComponent(x.fname||x.title):x.url),dl=isF?"":libDl(x.url);
         h+='<div class="lbitem"><div class="lbic" style="background:'+k.c+'">'+k.k+'</div>'
          +(isF?'<a class="lbt" href="#" data-lb="open" data-id="'+esc(x.id)+'"'+(x.desc?' title="'+esc(x.desc)+'"':'')+'>'+esc(x.title)+'</a>':'<a class="lbt" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"'+(x.desc?' title="'+esc(x.desc)+'"':'')+'>'+esc(x.title)+'</a>')
-         +'<span class="lbm">'+(isF?libSize(x.size):esc(libHost(x.url)))+'</span>'
+         +'<span class="lbdt">'+libDate(x.at)+'</span><span class="lbm">'+(isF?libSize(x.size):esc(libHost(x.url)))+'</span>'
          +'<div class="lbact">'+(isF?'<button type="button" class="btn ghost" data-lb="open" data-id="'+esc(x.id)+'">Mở</button><button type="button" class="btn" data-lb="get" data-id="'+esc(x.id)+'">Tải về</button>':'<a class="btn ghost" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Mở</a><a class="btn" href="'+esc(dl)+'" target="_blank" rel="noopener noreferrer">Tải về</a>')
          +(canEdit?'<button type="button" class="btn ghost" data-lb="edit" data-id="'+esc(x.id)+'">Sửa</button><button type="button" class="btn ghost" data-lb="del" data-id="'+esc(x.id)+'">Xóa</button>':'')+'</div></div>';
       });
@@ -1330,7 +1333,7 @@ function libSave(){
   if(f&&!(sb&&sb.storage))return bad("Chức năng tải tệp chỉ dùng được trên trang web chính thức (đã kết nối Supabase).");
   var btn=document.querySelector('[data-lb=save]');if(btn){btn.disabled=true;btn.textContent=f?"Đang tải lên…":"Đang lưu…";}
   function fin(){if(btn){btn.disabled=false;btn.textContent=old?"Lưu thay đổi":"Thêm vào thư viện";}}
-  var doc={id:id,title:t,group:g,desc:d,at:(old&&old.at)||new Date().toISOString(),by:myUid||""};
+  var doc={id:id,title:t,group:g,desc:d,at:new Date().toISOString(),by:myUid||""};
   var step;
   if(f){
     var ext=(/\.[A-Za-z0-9]{1,8}$/.exec(f.name)||[""])[0].toLowerCase(),path=id+"/"+Date.now().toString(36)+ext;
@@ -1364,7 +1367,8 @@ function libFile(id,mode){
   m.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-lb]");if(!b||!on())return;
     var a=b.getAttribute("data-lb"),id=b.getAttribute("data-id");
-    if(a==="grp"){LIB.g=b.getAttribute("data-g")||"";fillLib();}
+    if(a==="sort"){var k=b.getAttribute("data-k");if(LIB.sort===k)LIB.dir*=-1;else{LIB.sort=k;LIB.dir=k==="name"?1:-1;}fillLib();}
+    else if(a==="grp"){LIB.g=b.getAttribute("data-g")||"";fillLib();}
     else if(a==="add"&&canEdit){LIB.form=true;LIB.edit="";fillLib();var t=$("lbT");if(t)t.focus();}
     else if(a==="edit"&&canEdit){LIB.form=true;LIB.edit=id;fillLib();var fe=$("lbForm");if(fe&&fe.scrollIntoView)fe.scrollIntoView({block:"center"});}
     else if(a==="cancel"){LIB.form=false;LIB.edit="";fillLib();}
