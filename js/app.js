@@ -1307,10 +1307,11 @@ function fillLib(){
       h+='<h3 class="lbgh">'+esc(g)+'</h3><div class="lbgrid">';
       by[g].sort(function(a,b){return a.title.localeCompare(b.title,"vi");}).forEach(function(x){
         var isF=!!x.path,k=libKind(isF?"https://x.local/"+encodeURIComponent(x.fname||x.title):x.url),dl=isF?"":libDl(x.url);
-        h+='<div class="lbitem"><div class="lbic" style="background:'+k.c+'">'+k.k+'</div><div class="lbmain">'+(isF?'<a class="lbt" href="#" data-lb="open" data-id="'+esc(x.id)+'">'+esc(x.title)+'</a>':'<a class="lbt" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+'</a>')
-         +'<div class="lbm">'+(isF?esc(x.fname)+' · '+libSize(x.size):esc(libHost(x.url)))+'</div>'+(x.desc?'<div class="lbd">'+esc(x.desc)+'</div>':'')
-         +'<div class="lbact">'+(isF?'<button type="button" class="btn ghost" data-lb="open" data-id="'+esc(x.id)+'">Mở</button><button type="button" class="btn" data-lb="get" data-id="'+esc(x.id)+'">Tải về</button>':'<a class="btn ghost" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Mở</a><a class="btn" href="'+esc(dl)+'" target="_blank" rel="noopener noreferrer">Tải về</a><button type="button" class="btn ghost" data-lb="copy" data-id="'+esc(x.id)+'">Sao chép link</button>')
-         +(canEdit?'<button type="button" class="btn ghost" data-lb="edit" data-id="'+esc(x.id)+'">Sửa</button><button type="button" class="btn ghost" data-lb="del" data-id="'+esc(x.id)+'">Xóa</button>':'')+'</div></div></div>';
+        h+='<div class="lbitem"><div class="lbic" style="background:'+k.c+'">'+k.k+'</div>'
+         +(isF?'<a class="lbt" href="#" data-lb="open" data-id="'+esc(x.id)+'"'+(x.desc?' title="'+esc(x.desc)+'"':'')+'>'+esc(x.title)+'</a>':'<a class="lbt" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"'+(x.desc?' title="'+esc(x.desc)+'"':'')+'>'+esc(x.title)+'</a>')
+         +'<span class="lbm">'+(isF?libSize(x.size):esc(libHost(x.url)))+'</span>'
+         +'<div class="lbact">'+(isF?'<button type="button" class="btn ghost" data-lb="open" data-id="'+esc(x.id)+'">Mở</button><button type="button" class="btn" data-lb="get" data-id="'+esc(x.id)+'">Tải về</button>':'<a class="btn ghost" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Mở</a><a class="btn" href="'+esc(dl)+'" target="_blank" rel="noopener noreferrer">Tải về</a>')
+         +(canEdit?'<button type="button" class="btn ghost" data-lb="edit" data-id="'+esc(x.id)+'">Sửa</button><button type="button" class="btn ghost" data-lb="del" data-id="'+esc(x.id)+'">Xóa</button>':'')+'</div></div>';
       });
       h+='</div>';
     });
