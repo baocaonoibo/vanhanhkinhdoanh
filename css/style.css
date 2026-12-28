@@ -503,6 +503,25 @@ button[data-armed]{background:var(--accent)!important;color:#fff!important;borde
 .km-pg .km-pre{font-size:.586em;font-weight:700}
 .stksheet.km{gap:2mm}
 .stksheet.km.c1{row-gap:10mm}
+
+/* Thư viện tài liệu */
+.lbbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.lbbar input{flex:1 1 240px;min-width:0;font-size:14px}
+.lbchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.lbform{border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0;display:grid;gap:10px;background:var(--bg)}
+.lbfg{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.lbform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted);min-width:0}
+.lbform input{width:100%;font-size:14px;color:var(--fg)}
+.lbgh{font-size:13px;font-weight:700;margin:18px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.lbgrid{display:flex;flex-direction:column;gap:6px}
+.lbitem{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fff;min-width:0}
+.lbic{flex:none;width:44px;height:26px;border-radius:5px;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;justify-content:center}
+.lbt{flex:1 1 auto;min-width:0;font-weight:700;font-size:14px;color:var(--fg);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbt:hover{color:var(--accent);text-decoration:underline}
+.lbm{flex:none;font-size:12.5px;color:var(--muted);min-width:64px;text-align:right;white-space:nowrap}
+.lbact{flex:none;display:flex;gap:6px;align-items:center}
+.lbact .btn{padding:5px 12px;font-size:12.5px;text-decoration:none;display:inline-block;white-space:nowrap}
+@media(max-width:640px){.lbitem{flex-wrap:wrap;gap:6px 10px}.lbt{flex-basis:calc(100% - 140px)}.lbm{min-width:0;margin-left:auto}.lbact{flex-basis:100%;flex-wrap:wrap}}
 #stkPrint{display:none}
 @media(max-width:900px){.skgrid{grid-template-columns:minmax(0,1fr)}.skside{position:static;order:-1}}
 @media print{
