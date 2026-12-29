@@ -1263,8 +1263,10 @@ function libDl(u){
 }
 function libSnap(snap){
   var a=[];snap.docs.forEach(function(d){var c=d.data();if(c&&(c.url||c.path)&&c.title&&!c._deleted)a.push({id:d.id,title:String(c.title),url:String(c.url||""),path:String(c.path||""),fname:String(c.fname||""),size:+c.size||0,group:String(c.group||""),cat:String(c.cat||""),desc:String(c.desc||""),at:c.at||"",by:c.by||""});});
+  var tc=null;snap.docs.forEach(function(d){if(d.id==="__tagcat"){var c=d.data();if(c&&c.path&&!c._deleted)tc=c;}});LIB.tc=tc;
   LIB.docs=a;LIB.ready=true;
   if(tab==="van-hanh"&&sub==="thu-vien")fillLib();
+  if(tab==="van-hanh"&&sub==="tag-gia"&&TG.catTried)tgSync();
 }
 function vLibrary(){
   var h='<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">Thư viện tài liệu</h2><section class="panel">'
@@ -1455,7 +1457,38 @@ function tgRead(file,list){
 function tgMsg(t,bad){var e=$("tgMsg");if(e){e.textContent=t||"";e.style.color=bad?"var(--accent)":"";}}
 function tgInfo(){
   var e=$("tgCatInfo");if(!e)return;
-  e.textContent=TG.cat?"Danh mục sản phẩm: "+TG.catN.toLocaleString("vi-VN")+" mã"+(TG.catAt?" (nạp ngày "+libDate(TG.catAt)+")":"")+". Gõ mã sản phẩm sẽ tự điền tên và giá.":"Chưa nạp danh mục sản phẩm. Anh có thể nhập tay, hoặc bấm Nạp danh mục sản phẩm và chọn file Excel có các cột Mã, Tên, Giá. Danh mục chỉ lưu trên máy này, không tốn dung lượng Supabase.";
+  e.textContent=TG.cat?"Danh mục sản phẩm: "+TG.catN.toLocaleString("vi-VN")+" mã"+(TG.catAt?" (cập nhật ngày "+libDate(TG.catAt)+")":"")+". Gõ mã sản phẩm sẽ tự điền tên và giá.":(canEdit?"Chưa nạp danh mục sản phẩm. Bấm Nạp danh mục sản phẩm và chọn file Excel có các cột Mã, Tên, Giá. Danh mục sẽ được chia sẻ cho tất cả cửa hàng.":"Chưa có danh mục sản phẩm. ASM sẽ nạp danh mục, trong lúc chờ anh/chị có thể nhập tay.");
+}
+function tgFillRows(){
+  TG.rows.forEach(function(r){if(r.c&&!r.n&&TG.cat){var h=TG.cat.get(r.c);if(h){r.n=h[1];if(!r.p)r.p=h[2];}}});
+  tgSave();var b=$("tgBody");if(b&&tab==="van-hanh"&&sub==="tag-gia"){b.innerHTML=tgBodyHtml();tgRefresh();}
+}
+function tgSync(){
+  var m=LIB.tc;if(!m||!m.path||TG.syncing)return;
+  if(TG.cat&&TG.catAt===m.at)return;
+  var sb=window.supabaseClient;if(!(sb&&sb.storage))return;
+  TG.syncing=true;tgMsg("Đang tải danh mục sản phẩm…");
+  sb.storage.from(LIB_BUCKET).createSignedUrl(m.path,300).then(function(r){
+    if(r.error||!r.data||!r.data.signedUrl)throw (r.error||new Error("Không tạo được liên kết"));
+    return fetch(r.data.signedUrl);
+  }).then(function(res){if(!res.ok)throw new Error("HTTP "+res.status);return res.json();})
+  .then(function(arr){
+    var o={at:m.at,n:arr.length,data:arr};tgCatSet(o);tgCatSave(o);TG.syncing=false;tgMsg("");tgInfo();tgFillRows();
+  }).catch(function(e){TG.syncing=false;tgMsg("Không tải được danh mục sản phẩm"+(e&&e.message?" ("+e.message+")":"")+". Tải lại trang để thử lại.",true);});
+}
+function tgShare(o){
+  var sb=window.supabaseClient;
+  if(!(sb&&sb.storage)){tgMsg("Đã nạp "+TG.catN.toLocaleString("vi-VN")+" sản phẩm. Bản xem thử không có kho tệp nên danh mục chỉ dùng trên máy này.");return;}
+  tgMsg("Đang chia sẻ danh mục cho các cửa hàng…");
+  var path="catalog/dm-"+Date.now().toString(36)+".json",old=LIB.tc&&LIB.tc.path;
+  sb.storage.from(LIB_BUCKET).upload(path,new Blob([JSON.stringify(o.data)],{type:"application/json"}),{contentType:"application/json",upsert:false}).then(function(r){
+    if(r&&r.error)throw r.error;
+    return db.doc("library/__tagcat").set({id:"__tagcat",path:path,n:o.n,at:o.at,by:myUid||""});
+  }).then(function(){
+    LIB.tc={id:"__tagcat",path:path,n:o.n,at:o.at};
+    if(old&&old!==path){try{sb.storage.from(LIB_BUCKET).remove([old]);}catch(e){}}
+    tgMsg("Đã nạp "+TG.catN.toLocaleString("vi-VN")+" sản phẩm và chia sẻ cho tất cả cửa hàng.");
+  }).catch(function(e){var m=e&&(e.message||e.error)||"";tgMsg("Đã nạp trên máy này nhưng chưa chia sẻ được cho cửa hàng"+(m?" ("+m+")":"")+".",true);});
 }
 function tgBodyHtml(){
   return TG.rows.map(function(r,i){
@@ -1493,7 +1526,7 @@ function vTag(){
   return '<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">In tag giá</h2><section class="panel">'
    +'<div class="tgtool"><button type="button" class="btn" data-tg="add">+ Thêm dòng</button>'
    +'<label class="btn ghost">Nhập danh sách từ Excel<input type="file" id="tgList" accept=".xlsx,.xlsm,.xls,.csv" hidden></label>'
-   +'<label class="btn ghost">Nạp danh mục sản phẩm<input type="file" id="tgCat" accept=".xlsx,.xlsm,.xls,.csv" hidden></label>'
+   +(canEdit?'<label class="btn ghost">Nạp danh mục sản phẩm<input type="file" id="tgCat" accept=".xlsx,.xlsm,.xls,.csv" hidden></label>':'')
    +'<button type="button" class="btn ghost" data-tg="clear">Xóa hết</button></div>'
    +'<p class="rohint" id="tgCatInfo"></p><p class="rohint" id="tgMsg"></p>'
    +'<div class="tgwrap"><table class="tgtbl"><thead><tr><th>#</th><th>Mã sản phẩm</th><th>Tên sản phẩm</th><th>Số lượng</th><th>Giá</th><th></th></tr></thead><tbody id="tgBody"></tbody></table></div>'
@@ -1505,7 +1538,7 @@ function vTag(){
 function fillTag(){
   var b=$("tgBody");if(!b)return;
   b.innerHTML=tgBodyHtml();tgInfo();tgRefresh();
-  if(!TG.catTried){TG.catTried=true;tgCatLoad().then(function(o){if(o&&o.data){tgCatSet(o);if(tab==="van-hanh"&&sub==="tag-gia"){tgInfo();}}});}
+  if(!TG.catTried){TG.catTried=true;tgCatLoad().then(function(o){if(o&&o.data){tgCatSet(o);if(tab==="van-hanh"&&sub==="tag-gia"){tgInfo();tgFillRows();}}tgSync();});}else tgSync();
 }
 function tgLookup(i,tr){
   var r=TG.rows[i];if(!r)return;var inp=tr&&tr.querySelector('[data-f="c"]');
@@ -1540,18 +1573,16 @@ window.addEventListener("afterprint",function(){var p=$("tgPrint");if(p)p.remove
   m.addEventListener("change",function(e){
     if(!on())return;var t=e.target;
     if(t.getAttribute&&t.getAttribute("data-f")==="c"){var tr=rowOf(t);if(tr){var r=TG.rows[+tr.getAttribute("data-i")];if(r){r.c=t.value.trim();t.value=r.c;tgLookup(+tr.getAttribute("data-i"),tr);}}}
-    else if(t.id==="tgList"||t.id==="tgCat"){
+    else if(t.id==="tgList"||(t.id==="tgCat"&&canEdit)){
       var f=t.files&&t.files[0];t.value="";if(!f)return;var isCat=t.id==="tgCat";
       tgMsg("Đang đọc file…");
       tgRead(f,!isCat).then(function(res){
         if(!res.rows.length){tgMsg("Không tìm thấy dòng dữ liệu nào. Kiểm tra file có cột Mã sản phẩm (và Tên, Giá).",true);return;}
         if(isCat){
           var o={at:new Date().toISOString(),n:res.rows.length,data:res.rows.map(function(r){return [r[0],r[1],r[3]];})};
-          tgCatSet(o);tgInfo();tgMsg("Đã nạp "+TG.catN.toLocaleString("vi-VN")+" sản phẩm.");
-          TG.rows.forEach(function(r,i){if(r.c&&!r.n){var h=TG.cat.get(r.c);if(h){r.n=h[1];if(!r.p)r.p=h[2];}}});
-          tgCatSave(o).then(function(ok){if(!ok)tgMsg("Đã nạp "+TG.catN.toLocaleString("vi-VN")+" sản phẩm (chỉ dùng tạm, trình duyệt không cho lưu lại).");});
-          fillTag();
-        }else{
+          tgCatSet(o);tgInfo();tgFillRows();
+          tgCatSave(o);tgShare(o);
+          }else{
           var add=res.rows.slice(0,1500).map(function(r){var h=TG.cat&&TG.cat.get(r[0]);return {c:r[0],n:r[1]||(h?h[1]:""),q:r[2],p:r[3]||(h?h[2]:0)};});
           TG.rows=TG.rows.filter(function(r){return r.c||r.n;});
           TG.rows=TG.rows.concat(add).slice(0,1500);tgSave();fillTag();
