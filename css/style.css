@@ -470,7 +470,9 @@ button[data-armed]{background:var(--accent)!important;color:#fff!important;borde
 .skguide{margin:0;padding-left:18px;font-size:13px;line-height:1.7;color:var(--muted)}
 .stkwrap{background:#e9eaee;border-radius:8px;padding:12px;overflow:hidden;min-width:0}
 .stksheet{width:210mm;height:297mm;background:#fff;margin:0 auto;display:grid;place-content:center;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.stksheet.land{width:297mm;height:210mm}
 .stksheet.c2{grid-template-columns:repeat(2,var(--w))}
+.stksheet.c3{grid-template-columns:repeat(3,var(--w))}
 .stksheet.c1{grid-template-columns:var(--w)}
 .stksheet .stk{width:var(--w)}
 .stk{container-type:inline-size;position:relative;aspect-ratio:1/1;font-family:StkMont,Montserrat,"Be Vietnam Pro",Arial,Helvetica,sans-serif;font-weight:800;color:#000;line-height:1;background:#fff}
