@@ -1055,6 +1055,7 @@ function render(){
   if(tab==="van-hanh"&&sub==="bao-cao-dieu-chuyen")fillTransfer();
   if(tab==="van-hanh"&&sub==="in-sticker")fillSticker();
   if(tab==="van-hanh"&&sub==="thu-vien")fillLib();
+  if(tab==="van-hanh"&&sub==="tag-gia")fillTag();
   if(tab==="nhan-vien")bindStaff();
   if(tab==="phan-quyen")fillPerm();
   if(tab==="cua-hang"){fillStores();document.getElementById("tf0").addEventListener("change",fillStores);}
@@ -1395,13 +1396,203 @@ function libFile(id,mode){
     }
   });
 })();
+/* ===== In tag giá (Vận hành): bảng mã, tên, số lượng, giá. Tag 5,5 x 3,5 cm xếp 3 cột x 8 hàng trên A4, kèm mã vạch Code 128 ===== */
+var TG_TAB="212222,222122,222221,121223,121322,131222,122213,122312,132212,221213,221312,231212,112232,122132,122231,113222,123122,123221,223211,221132,221231,213212,223112,312131,311222,321122,321221,312212,322112,322211,212123,212321,232121,111323,131123,131321,112313,132113,132311,211313,231113,231311,112133,112331,132131,113123,113321,133121,313121,211331,231131,213113,213311,213131,311123,311321,331121,312113,312311,332111,314111,221411,431111,111224,111422,121124,121421,141122,141221,112214,112412,122114,122411,142112,142211,241211,221114,413111,241112,134111,111242,121142,121241,114212,124112,124211,411212,421112,421211,212141,214121,412121,111143,111341,131141,114113,114311,411113,411311,113141,114131,311141,411131,211412,211214,211232,2331112".split(",");
+var TG={rows:[],cat:null,catN:0,catAt:"",catTried:false,ready:false,t:0};
+function tgNoAcc(s){return String(s==null?"":s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D");}
+function tgCode(v){if(typeof v==="number")return isFinite(v)?String(Math.round(v)):"";return String(v==null?"":v).trim();}
+function tgNum(x){if(typeof x==="number")return isFinite(x)?Math.max(0,Math.round(x)):0;var d=String(x==null?"":x).replace(/[^\d]/g,"");return d?+d:0;}
+function tgMoney(n){n=+n||0;return n?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".")+" đ":"";}
+function tgSyms(s){
+  s=tgNoAcc(s).replace(/[^\x20-\x7e]/g,"");if(!s)return null;
+  var v=[],i;
+  if(/^\d{4,}$/.test(s)){
+    if(s.length%2===0){v.push(105);for(i=0;i<s.length;i+=2)v.push(+s.substr(i,2));}
+    else{v.push(104,s.charCodeAt(0)-32,99);for(i=1;i<s.length;i+=2)v.push(+s.substr(i,2));}
+  }else{v.push(104);for(i=0;i<s.length;i++)v.push(s.charCodeAt(i)-32);}
+  var sum=v[0];for(i=1;i<v.length;i++)sum+=v[i]*i;
+  v.push(sum%103,106);return v;
+}
+var TG_BC={};
+function tgBar(code){
+  if(TG_BC[code]!==undefined)return TG_BC[code];
+  var v=tgSyms(code),out="";
+  if(v){var x=10,d="";v.forEach(function(sym){var p=TG_TAB[sym];for(var k=0;k<p.length;k++){var w=+p[k];if(k%2===0)d+="M"+x+" 0h"+w+"v1h-"+w+"z";x+=w;}});
+    out='<svg class="tgsvg" viewBox="0 0 '+(x+10)+' 1" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'" fill="#000"/></svg>';}
+  TG_BC[code]=out;return out;
+}
+function tgSave(){try{localStorage.setItem("tg_rows",JSON.stringify(TG.rows));}catch(e){}}
+function tgInit(){
+  if(TG.ready)return;TG.ready=true;
+  try{var a=JSON.parse(localStorage.getItem("tg_rows")||"[]");if(Array.isArray(a))TG.rows=a.slice(0,1500).map(function(r){return {c:String(r.c||""),n:String(r.n||""),q:Math.max(1,Math.min(999,+r.q||1)),p:tgNum(r.p)};});}catch(e){}
+  if(!TG.rows.length)TG.rows=[{c:"",n:"",q:1,p:0}];
+}
+function tgIdb(){return new Promise(function(res,rej){try{var r=indexedDB.open("dh_tag",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};}catch(e){rej(e);}});}
+function tgCatLoad(){return tgIdb().then(function(db){return new Promise(function(res){var q=db.transaction("kv").objectStore("kv").get("cat");q.onsuccess=function(){res(q.result||null);};q.onerror=function(){res(null);};});}).catch(function(){return null;});}
+function tgCatSave(o){return tgIdb().then(function(db){return new Promise(function(res){var t=db.transaction("kv","readwrite");t.objectStore("kv").put(o,"cat");t.oncomplete=function(){res(true);};t.onerror=function(){res(false);};});}).catch(function(){return false;});}
+function tgCatSet(o){var m=new Map();(o.data||[]).forEach(function(r){m.set(r[0],r);});TG.cat=m;TG.catN=m.size;TG.catAt=o.at||"";}
+function tgXlsx(){return new Promise(function(res,rej){if(window.XLSX)return res(window.XLSX);var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=function(){res(window.XLSX);};s.onerror=function(){rej(new Error("xlsx"));};document.body.appendChild(s);});}
+function tgHead(h){
+  h=tgNoAcc(h).toLowerCase().replace(/[^a-z0-9 ]/g," ").trim().replace(/\s+/g," ");if(!h)return "";
+  if(/^(so luong|sl|qty|quantity|so tem|so tag)/.test(h))return "q";
+  if(/^(ma|ma sp|ma san pham|ma hang|ma hang hoa|code|sku|ma vach|barcode|product code|item code)$/.test(h)||/^ma (sp|san pham|hang)/.test(h))return "c";
+  if(/^(ten|ten san pham|ten hang|ten hang hoa|ten sp|name|product name|mo ta)/.test(h))return "n";
+  if(/^(gia|gia ban|gia le|gia ban le|don gia|price|gia niem yet|gia tien)/.test(h))return "p";
+  return "";
+}
+function tgRead(file,list){
+  return tgXlsx().then(function(X){return file.arrayBuffer().then(function(buf){
+    var wb=X.read(buf,{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]];
+    var a=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}),hr=-1,col={},i;
+    for(i=0;i<Math.min(a.length,15)&&hr<0;i++){var t={};a[i].forEach(function(c,j){var k=tgHead(c);if(k&&t[k]===undefined)t[k]=j;});if(t.c!==undefined&&(t.n!==undefined||t.p!==undefined)){hr=i;col=t;}}
+    if(hr<0){col=list?{c:0,n:1,q:2,p:3}:{c:0,n:1,p:2};}
+    var out=[];
+    for(i=hr+1;i<a.length;i++){var r=a[i],c=tgCode(r[col.c]);if(!c)continue;
+      out.push([c,col.n===undefined?"":String(r[col.n]==null?"":r[col.n]).trim(),col.q===undefined?1:Math.max(1,Math.min(999,tgNum(r[col.q])||1)),col.p===undefined?0:tgNum(r[col.p])]);}
+    return {rows:out,header:hr>=0};
+  });});
+}
+function tgMsg(t,bad){var e=$("tgMsg");if(e){e.textContent=t||"";e.style.color=bad?"var(--accent)":"";}}
+function tgInfo(){
+  var e=$("tgCatInfo");if(!e)return;
+  e.textContent=TG.cat?"Danh mục sản phẩm: "+TG.catN.toLocaleString("vi-VN")+" mã"+(TG.catAt?" (nạp ngày "+libDate(TG.catAt)+")":"")+". Gõ mã sản phẩm sẽ tự điền tên và giá.":"Chưa nạp danh mục sản phẩm. Anh có thể nhập tay, hoặc bấm Nạp danh mục sản phẩm và chọn file Excel có các cột Mã, Tên, Giá. Danh mục chỉ lưu trên máy này, không tốn dung lượng Supabase.";
+}
+function tgBodyHtml(){
+  return TG.rows.map(function(r,i){
+    return '<tr data-i="'+i+'"><td class="tgi">'+(i+1)+'</td><td><input data-f="c" value="'+esc(r.c)+'" placeholder="Mã sản phẩm" autocomplete="off"></td><td><input data-f="n" value="'+esc(r.n)+'" placeholder="Tên sản phẩm" autocomplete="off"></td><td><input data-f="q" type="number" min="1" max="999" value="'+r.q+'"></td><td><input data-f="p" value="'+esc(tgMoney(r.p))+'" placeholder="0 đ" inputmode="numeric" autocomplete="off"></td><td><button type="button" class="btn ghost" data-tg="del" aria-label="Xóa dòng">✕</button></td></tr>';
+  }).join("");
+}
+function tgExpand(){
+  var a=[];TG.rows.forEach(function(r){if(!(r.c||r.n))return;for(var k=0;k<r.q&&a.length<3000;k++)a.push(r);});return a;
+}
+function tgTag(r){
+  var n=String(r.n||""),l=n.length,fs=l<=44?3.7:l<=58?3.2:l<=76?2.8:2.4;
+  return '<div class="tgtag"><div class="tgn"><span style="font-size:'+fs+'mm" data-l="'+l+'">'+esc(n)+'</span></div><div class="tgp">'+esc(tgMoney(r.p))+'</div><div class="tgb">'+tgBar(r.c)+'</div><div class="tgc">'+esc(r.c)+'</div></div>';
+}
+function tgPagesHtml(tags,maxPages){
+  var per=24,h="",np=Math.ceil(tags.length/per);if(maxPages)np=Math.min(np,maxPages);
+  for(var p=0;p<np;p++){h+='<div class="tgpage">'+tags.slice(p*per,p*per+per).map(tgTag).join("")+'</div>';}
+  return h;
+}
+function tgFit(root){
+  root.querySelectorAll(".tgn span").forEach(function(sp){
+    if(+sp.getAttribute("data-l")<=44)return;
+    var box=sp.parentNode,fs=parseFloat(sp.style.fontSize)||3;
+    while(sp.offsetHeight>box.clientHeight+1&&fs>1.9){fs-=.12;sp.style.fontSize=fs.toFixed(2)+"mm";}
+  });
+}
+function tgRefresh(){
+  var tags=tgExpand(),np=Math.ceil(tags.length/24),s=$("tgSum"),pv=$("tgPrevZ"),w=$("tgPrevW");
+  if(s)s.textContent=tags.length?"Tổng "+tags.length.toLocaleString("vi-VN")+" tag · "+np+" trang A4"+(tags.length>=3000?" (tối đa 3.000 tag mỗi lần in)":""):"Chưa có tag nào. Nhập mã hoặc tên sản phẩm ở bảng trên.";
+  if(pv){pv.innerHTML=tags.length?tgPagesHtml(tags,1):'<div class="empty" style="width:794px">Tag giá sẽ hiện ở đây.</div>';tgFit(pv);
+    var z=Math.max(.2,Math.min(1,(((w&&w.clientWidth)||794)-20)/794));pv.style.zoom=z.toFixed(3);}
+}
+function tgLater(){clearTimeout(TG.t);TG.t=setTimeout(tgRefresh,250);}
+function vTag(){
+  tgInit();
+  return '<div style="margin-bottom:6px"><a class="back" href="#van-hanh">← Vận hành</a></div><h2 class="ptitle">In tag giá</h2><section class="panel">'
+   +'<div class="tgtool"><button type="button" class="btn" data-tg="add">+ Thêm dòng</button>'
+   +'<label class="btn ghost">Nhập danh sách từ Excel<input type="file" id="tgList" accept=".xlsx,.xlsm,.xls,.csv" hidden></label>'
+   +'<label class="btn ghost">Nạp danh mục sản phẩm<input type="file" id="tgCat" accept=".xlsx,.xlsm,.xls,.csv" hidden></label>'
+   +'<button type="button" class="btn ghost" data-tg="clear">Xóa hết</button></div>'
+   +'<p class="rohint" id="tgCatInfo"></p><p class="rohint" id="tgMsg"></p>'
+   +'<div class="tgwrap"><table class="tgtbl"><thead><tr><th>#</th><th>Mã sản phẩm</th><th>Tên sản phẩm</th><th>Số lượng</th><th>Giá</th><th></th></tr></thead><tbody id="tgBody"></tbody></table></div>'
+   +'<div class="tgbar"><span id="tgSum"></span><button type="button" class="btn" data-tg="print">In tag giá</button></div>'
+   +'<h3 class="skh3">Xem trước (trang đầu tiên)</h3><div class="tgprevw" id="tgPrevW"><div id="tgPrevZ"></div></div>'
+   +'<h3 class="skh3">Hướng dẫn in</h3><ul class="skguide"><li>Dùng trình duyệt Chrome hoặc Cốc Cốc để in.</li><li>Khổ giấy: chọn <b>A4</b>. Lề: chọn <b>Không</b>. Tick <b>Đồ họa nền</b>.</li><li>Mỗi tag 5,5 × 3,5 cm, xếp liền nhau 3 cột × 8 hàng = 24 tag mỗi trang. Cắt theo đường viền.</li><li>Mã vạch tự tạo từ mã sản phẩm (Code 128).</li></ul>'
+   +'<h3 class="skh3">Print guide (English)</h3><ul class="skguide"><li>Use Chrome or Cốc Cốc to print.</li><li>Paper size: <b>A4</b>. Margins: <b>None</b>. Tick <b>Background graphics</b>.</li><li>Each tag is 5.5 × 3.5 cm, laid out 3 columns × 8 rows = 24 tags per page. Cut along the borders.</li></ul></section>';
+}
+function fillTag(){
+  var b=$("tgBody");if(!b)return;
+  b.innerHTML=tgBodyHtml();tgInfo();tgRefresh();
+  if(!TG.catTried){TG.catTried=true;tgCatLoad().then(function(o){if(o&&o.data){tgCatSet(o);if(tab==="van-hanh"&&sub==="tag-gia"){tgInfo();}}});}
+}
+function tgLookup(i,tr){
+  var r=TG.rows[i];if(!r)return;var inp=tr&&tr.querySelector('[data-f="c"]');
+  if(!TG.cat||!r.c){if(inp)inp.classList.remove("tgmiss");return;}
+  var h=TG.cat.get(r.c);
+  if(h){r.n=h[1]||r.n;if(h[2])r.p=h[2];if(tr){tr.querySelector('[data-f="n"]').value=r.n;tr.querySelector('[data-f="p"]').value=tgMoney(r.p);}if(inp)inp.classList.remove("tgmiss");}
+  else if(inp){inp.classList.add("tgmiss");inp.title="Không tìm thấy mã này trong danh mục";}
+  tgSave();tgLater();
+}
+function tgPrint(){
+  var tags=tgExpand();if(!tags.length){toast("Chưa có tag nào để in. Nhập mã hoặc tên sản phẩm.");return;}
+  var old=$("tgPrint");if(old)old.remove();
+  var pw=document.createElement("div");pw.id="tgPrint";pw.innerHTML=tgPagesHtml(tags,0);
+  pw.style.cssText="display:block;position:absolute;left:-99999px;top:0";document.body.appendChild(pw);tgFit(pw);pw.style.cssText="";
+  var ps=$("stkPage");if(ps)ps.remove();
+  ps=document.createElement("style");ps.id="stkPage";ps.textContent="@page{size:A4 portrait;margin:0}";document.head.appendChild(ps);
+  setTimeout(function(){try{window.print();}catch(e){toast("Trình duyệt này không cho in trực tiếp.");}},200);
+}
+window.addEventListener("afterprint",function(){var p=$("tgPrint");if(p)p.remove();});
+(function(){
+  var m=document.getElementById("main");
+  function on(){return tab==="van-hanh"&&sub==="tag-gia";}
+  function rowOf(t){return t.closest&&t.closest("tr[data-i]");}
+  m.addEventListener("input",function(e){
+    if(!on())return;var t=e.target,tr=rowOf(t),f=t.getAttribute&&t.getAttribute("data-f");if(!tr||!f)return;
+    var r=TG.rows[+tr.getAttribute("data-i")];if(!r)return;
+    if(f==="q"){r.q=Math.max(1,Math.min(999,Math.round(+t.value)||1));}
+    else if(f==="p"){r.p=tgNum(t.value);}
+    else r[f]=t.value;
+    tgSave();tgLater();
+  });
+  m.addEventListener("change",function(e){
+    if(!on())return;var t=e.target;
+    if(t.getAttribute&&t.getAttribute("data-f")==="c"){var tr=rowOf(t);if(tr){var r=TG.rows[+tr.getAttribute("data-i")];if(r){r.c=t.value.trim();t.value=r.c;tgLookup(+tr.getAttribute("data-i"),tr);}}}
+    else if(t.id==="tgList"||t.id==="tgCat"){
+      var f=t.files&&t.files[0];t.value="";if(!f)return;var isCat=t.id==="tgCat";
+      tgMsg("Đang đọc file…");
+      tgRead(f,!isCat).then(function(res){
+        if(!res.rows.length){tgMsg("Không tìm thấy dòng dữ liệu nào. Kiểm tra file có cột Mã sản phẩm (và Tên, Giá).",true);return;}
+        if(isCat){
+          var o={at:new Date().toISOString(),n:res.rows.length,data:res.rows.map(function(r){return [r[0],r[1],r[3]];})};
+          tgCatSet(o);tgInfo();tgMsg("Đã nạp "+TG.catN.toLocaleString("vi-VN")+" sản phẩm.");
+          TG.rows.forEach(function(r,i){if(r.c&&!r.n){var h=TG.cat.get(r.c);if(h){r.n=h[1];if(!r.p)r.p=h[2];}}});
+          tgCatSave(o).then(function(ok){if(!ok)tgMsg("Đã nạp "+TG.catN.toLocaleString("vi-VN")+" sản phẩm (chỉ dùng tạm, trình duyệt không cho lưu lại).");});
+          fillTag();
+        }else{
+          var add=res.rows.slice(0,1500).map(function(r){var h=TG.cat&&TG.cat.get(r[0]);return {c:r[0],n:r[1]||(h?h[1]:""),q:r[2],p:r[3]||(h?h[2]:0)};});
+          TG.rows=TG.rows.filter(function(r){return r.c||r.n;});
+          TG.rows=TG.rows.concat(add).slice(0,1500);tgSave();fillTag();
+          tgMsg("Đã nhập "+add.length.toLocaleString("vi-VN")+" dòng"+(res.rows.length>1500?" (chỉ lấy 1.500 dòng đầu)":"")+".");
+        }
+      }).catch(function(){tgMsg("Không đọc được file. Kiểm tra mạng, dùng file .xlsx rồi thử lại.",true);});
+    }
+  });
+  m.addEventListener("focusout",function(e){
+    if(!on())return;var t=e.target;
+    if(t.getAttribute&&t.getAttribute("data-f")==="p"){var tr=rowOf(t),r=tr&&TG.rows[+tr.getAttribute("data-i")];if(r)t.value=tgMoney(r.p);}
+  });
+  m.addEventListener("keydown",function(e){
+    if(!on()||e.key!=="Enter")return;var t=e.target,f=t.getAttribute&&t.getAttribute("data-f"),tr=rowOf(t);if(!tr||!f)return;
+    e.preventDefault();var i=+tr.getAttribute("data-i");
+    if(f==="c"){var r=TG.rows[i];r.c=t.value.trim();t.value=r.c;tgLookup(i,tr);tr.querySelector('[data-f="q"]').focus();tr.querySelector('[data-f="q"]').select();}
+    else{
+      if(i>=TG.rows.length-1&&TG.rows.length<1500){TG.rows.push({c:"",n:"",q:1,p:0});tgSave();$("tgBody").innerHTML=tgBodyHtml();}
+      var nx=$("tgBody").querySelectorAll("tr")[i+1];if(nx)nx.querySelector('[data-f="c"]').focus();
+    }
+  });
+  m.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("[data-tg]");if(!b||!on())return;var a=b.getAttribute("data-tg");
+    if(a==="add"){if(TG.rows.length>=1500){toast("Tối đa 1.500 dòng.");return;}TG.rows.push({c:"",n:"",q:1,p:0});tgSave();$("tgBody").innerHTML=tgBodyHtml();var tr=$("tgBody").lastChild;if(tr)tr.querySelector('[data-f="c"]').focus();tgRefresh();}
+    else if(a==="del"){var tr2=rowOf(b);if(!tr2)return;TG.rows.splice(+tr2.getAttribute("data-i"),1);if(!TG.rows.length)TG.rows=[{c:"",n:"",q:1,p:0}];tgSave();$("tgBody").innerHTML=tgBodyHtml();tgRefresh();}
+    else if(a==="clear"){
+      if(b.getAttribute("data-c")!=="1"){b.setAttribute("data-c","1");b.textContent="Bấm lần nữa để xóa hết";setTimeout(function(){if(b.isConnected){b.setAttribute("data-c","");b.textContent="Xóa hết";}},3000);return;}
+      TG.rows=[{c:"",n:"",q:1,p:0}];tgSave();tgMsg("");b.setAttribute("data-c","");b.textContent="Xóa hết";$("tgBody").innerHTML=tgBodyHtml();tgRefresh();
+    }
+    else if(a==="print")tgPrint();
+  });
+  window.addEventListener("resize",function(){if(on())tgRefresh();});
+})();
 function vVanHanh(){
   if(sub==="lich-lam-viec")return vRoster();
   if(sub==="du-lieu-don-hang")return vOrders();
   if(sub==="bao-cao-dieu-chuyen")return vTransfer();
   if(sub==="in-sticker")return vSticker();
   if(sub==="thu-vien")return vLibrary();
-  return '<div class="cols"><a class="choice" href="#van-hanh-du-lieu-don-hang"><h2>Dữ liệu đơn hàng</h2><p>Số đơn, giá trị đơn trung bình và doanh số theo từng khung giờ 7h đến 23h, kèm biểu đồ cột.</p></a><a class="choice" href="#van-hanh-bao-cao-dieu-chuyen"><h2>Báo cáo điều chuyển</h2><p>Số lượng và giá trị hàng yêu cầu, hàng đã điều chuyển của từng cửa hàng theo ngày.</p></a><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc QLCH</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a><a class="choice" href="#van-hanh-thu-vien"><h2>Thư viện tài liệu</h2><p>Các đường dẫn tài liệu, biểu mẫu, quy trình. Mở hoặc tải về ngay.</p></a><a class="choice" href="#van-hanh-in-sticker"><h2>In Sticker</h2><p>Soạn và in tem phần trăm giảm, gạch giá dưới 1 triệu, gạch giá trên 1 triệu ngay trên trình duyệt.</p></a></div>';
+  if(sub==="tag-gia")return vTag();
+  return '<div class="cols"><a class="choice" href="#van-hanh-du-lieu-don-hang"><h2>Dữ liệu đơn hàng</h2><p>Số đơn, giá trị đơn trung bình và doanh số theo từng khung giờ 7h đến 23h, kèm biểu đồ cột.</p></a><a class="choice" href="#van-hanh-bao-cao-dieu-chuyen"><h2>Báo cáo điều chuyển</h2><p>Số lượng và giá trị hàng yêu cầu, hàng đã điều chuyển của từng cửa hàng theo ngày.</p></a><a class="choice" href="#van-hanh-lich-lam-viec"><h2>Lịch làm việc QLCH</h2><p>Quản lý cửa hàng đăng ký ca làm việc theo tuần. ASM xem toàn khu vực và chỉnh sửa khi cần.</p></a><a class="choice" href="#van-hanh-thu-vien"><h2>Thư viện tài liệu</h2><p>Các đường dẫn tài liệu, biểu mẫu, quy trình. Mở hoặc tải về ngay.</p></a><a class="choice" href="#van-hanh-in-tag-gia"><h2>In tag giá</h2><p>Nhập mã, tên, số lượng, giá. In tag 5,5 × 3,5 cm kèm mã vạch trên khổ A4.</p></a><a class="choice" href="#van-hanh-in-sticker"><h2>In Sticker</h2><p>Soạn và in tem phần trăm giảm, gạch giá dưới 1 triệu, gạch giá trên 1 triệu ngay trên trình duyệt.</p></a></div>';
 }
 function vRoster(){
   if(!rostWeek)rostWeek=roNext();
@@ -1789,6 +1980,7 @@ function route(){
   else if(t==="van-hanh-du-lieu-don-hang"){tab="van-hanh";sub="du-lieu-don-hang";}
   else if(t==="van-hanh-bao-cao-dieu-chuyen"){tab="van-hanh";sub="bao-cao-dieu-chuyen";}
   else if(t==="van-hanh-thu-vien"){tab="van-hanh";sub="thu-vien";}
+  else if(t==="van-hanh-in-tag-gia"){tab="van-hanh";sub="tag-gia";}
   else if(t==="van-hanh-in-sticker"||/^van-hanh-in-sticker-(tron|chunhat|(pct|lt|gt|qt|mt|km3|km2|km)-(mini|tam|nho|vua|lon|mot|bon))$/.test(t)){tab="van-hanh";sub="in-sticker";stkRoute(t);}
   else if(t==="cong-viec-dinh-ki"||t==="cong-viec-phat-sinh"||t==="cong-viec-thong-ke"||t==="cong-viec-lich-su"||t==="cong-viec-rut-gon"){tab="cong-viec";sub=t.slice(10);}
   else tab=["tong-quan","cua-hang","nhan-vien","van-hanh","cong-viec","phan-quyen"].indexOf(t)>=0?t:"tong-quan";
