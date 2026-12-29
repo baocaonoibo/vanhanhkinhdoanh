@@ -494,6 +494,7 @@ button[data-armed]{background:var(--accent)!important;color:#fff!important;borde
 .stk-f[contenteditable]:hover{background:rgba(211,18,31,.10)}
 .stk-f[contenteditable]:focus{background:rgba(211,18,31,.16);box-shadow:0 0 0 .5cqw rgba(211,18,31,.55)}
 .skb.d{background:#262626}
+.skb.b{background:#2f6fd0}
 .skpv .stk-km{width:min(100%,290px)}
 .stk-km{aspect-ratio:1.44/1;font-weight:800}
 .km-bd{position:absolute;inset:0;border:.3cqw solid #0f172a;pointer-events:none}
