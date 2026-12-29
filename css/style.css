@@ -516,6 +516,11 @@ button[data-armed]{background:var(--accent)!important;color:#fff!important;borde
 .lbsort{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 2px;font-size:12.5px;color:var(--muted)}
 .lbsort .btn{padding:4px 10px;font-size:12.5px}
 .lbdt{flex:none;font-size:12.5px;color:var(--muted);min-width:78px;text-align:right;white-space:nowrap}
+.lbfilt{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 2px}
+.lbfilt label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted);flex:1 1 200px;min-width:0}
+.lbfilt select{width:100%;font-size:14px;color:var(--fg);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.lbcat{font-size:15px;font-weight:800;margin:20px 0 4px;padding:8px 12px;background:var(--fg);color:#fff;border-radius:8px}
+.lbsub{font-size:13px;font-weight:700;margin:12px 0 6px 4px;color:var(--accent)}
 .lbgrid{display:flex;flex-direction:column;gap:6px}
 .lbitem{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fff;min-width:0}
 .lbic{flex:none;width:44px;height:26px;border-radius:5px;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;justify-content:center}
