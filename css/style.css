@@ -686,3 +686,6 @@ button[data-armed]{background:var(--accent)!important;color:#fff!important;borde
 .lntbl td.lne{overflow:hidden;text-overflow:ellipsis}
 .lntbl td.lnact{text-align:right;width:1%}
 .lnsm{padding:4px 10px;font-size:12px;min-height:0;line-height:1.4}
+
+.lnedit .lbfg{align-items:end;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.lnedit .lbfg input{height:42px;box-sizing:border-box}
