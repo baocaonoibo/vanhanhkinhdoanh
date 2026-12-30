@@ -679,3 +679,10 @@ button[data-armed]{background:var(--accent)!important;color:#fff!important;borde
 .lntimer{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;max-width:760px;font-size:13px;color:var(--muted);box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .lntimer b{font-size:20px;color:var(--fg);font-variant-numeric:tabular-nums}
 .lntimer.low{border-color:var(--accent);background:#fdecea}.lntimer.low b{color:var(--accent)}
+
+.lntbl{width:100%;border-collapse:collapse;font-size:13px}
+.lntbl th{position:sticky;top:0;background:var(--bg);text-align:left;font-size:11.5px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+.lntbl td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+.lntbl td.lne{overflow:hidden;text-overflow:ellipsis}
+.lntbl td.lnact{text-align:right;width:1%}
+.lnsm{padding:4px 10px;font-size:12px;min-height:0;line-height:1.4}
