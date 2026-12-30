@@ -1618,13 +1618,14 @@ window.addEventListener("afterprint",function(){var p=$("tgPrint");if(p)p.remove
   window.addEventListener("resize",function(){if(on())tgRefresh();});
 })();
 /* ===== Thế giới học tập (Vận hành): ASM soạn khóa học + bài trắc nghiệm, nhân viên học và làm bài ===== */
-var LN={rst:"",asm:false,tk:{},tmr:0,pqOpen:-1,loc:{},me:{ma:"",name:"",store:""},v:"list",cid:"",li:0,q:"",docs:[],rs:[],ready:false,rready:false,subd:false,draft:null,qz:null,res:null,rc:"",rq:"",urls:{},pend:{},name:"",live:false,busy:false};
+var LN={ei:0,ask:"",askErr:"",rst:"",asm:false,tk:{},tmr:0,pqOpen:-1,loc:{},me:{ma:"",name:"",store:""},v:"list",cid:"",li:0,q:"",docs:[],rs:[],ready:false,rready:false,subd:false,draft:null,qz:null,res:null,rc:"",rq:"",urls:{},pend:{},name:"",live:false,busy:false};
 try{LN.name=localStorage.getItem("ln_name")||"";}catch(e){}
 function lnOn(){return tab==="van-hanh"&&sub==="hoc-tap";}
 function lnId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function lnClone(o){return JSON.parse(JSON.stringify(o));}
 function lnDt(s){var d=new Date(s);if(isNaN(d.getTime()))return "";function z(n){return (n<10?"0":"")+n;}return z(d.getDate())+"/"+z(d.getMonth()+1)+"/"+d.getFullYear()+" "+z(d.getHours())+":"+z(d.getMinutes());}
 function lnQN(a){var r=[];(Array.isArray(a)?a:[]).forEach(function(q){if(!q||!Array.isArray(q.o))return;r.push({id:String(q.id||lnId("q")),q:String(q.q||""),o:q.o.map(String),a:+q.a||0,exp:String(q.exp||""),img:q.img||null});});return r;}
+function lnNQA(c){return c.lessons.reduce(function(s,l){return s+(l.qs.length?(c.nq>0&&c.nq<l.qs.length?c.nq:l.qs.length):0);},0);}
 function lnNQ(c){return c.lessons.reduce(function(s,l){return s+l.qs.length;},0);}
 function lnNorm(id,c){
   var o={id:id,title:String(c.title||""),group:String(c.group||""),desc:String(c.desc||""),pass:+c.pass>0?Math.min(100,+c.pass):80,time:+c.time>0?Math.min(180,Math.round(+c.time)):0,nq:+c.nq>0?Math.min(500,Math.round(+c.nq)):0,draft:!!c.draft,at:String(c.at||""),by:String(c.by||""),lessons:[]};
@@ -1757,7 +1758,7 @@ function lnGateHtml(){
   var c=lnCourse();if(!c)return '<p class="rohint">Không tìm thấy khóa học.</p><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button>';
   var def=String((typeof ownSt!=="undefined"&&ownSt)||myStore||""),sel=LN.me.store||def;
   var opts='<option value="">Chọn cửa hàng</option>'+STORES.slice().sort(function(a,b){return +a.id-+b.id;}).map(function(s){return '<option value="'+esc(s.id)+'"'+(String(s.id)===sel?" selected":"")+'>'+esc(s.id+" - "+s.n)+'</option>';}).join("");
-  return '<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button></div><div class="lngate"><h2>'+esc(c.title)+'</h2><div class="lnmeta">'+c.lessons.length+' bài học'+(lnNQ(c)?' · '+lnNQ(c)+' câu hỏi kiểm tra':'')+'</div>'
+  return '<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button></div><div class="lngate"><h2>'+esc(c.title)+'</h2>'
    +'<p class="lnhint">Nhập thông tin người học để lưu kết quả. Mã nhân viên, họ tên và cửa hàng phải trùng khớp với danh sách nhân viên trên hệ thống, nếu không sẽ không vào học được.</p>'
    +'<label class="lnname">Mã nhân viên<span class="lnex">VD: B14623</span><input type="text" id="lnMa" value="'+esc(LN.me.ma)+'" placeholder="VD: B14623" autocomplete="off"></label>'
    +'<label class="lnname">Họ tên<span class="lnex">VD: Trần Thị Linh</span><input type="text" id="lnNm" value="'+esc(LN.me.name)+'" placeholder="VD: Trần Thị Linh" autocomplete="off"></label>'
@@ -2034,8 +2035,11 @@ function lnEditHtml(){
    +'<label class="lnl">Mô tả ngắn<textarea rows="2" '+lnP("desc")+' placeholder="Khóa học này giúp nhân viên…">'+esc(d.desc)+'</textarea></label>'
    +'<label class="lnck"><input type="checkbox" '+lnP("draft")+(d.draft?" checked":"")+'> Ẩn khóa học với nhân viên (đang soạn)</label>'
    +'<h3 class="lnh">Các bài học</h3><div class="lnhint">Mỗi bài có nội dung và bài trắc nghiệm riêng. Nhân viên làm đạt bài trắc nghiệm thì bài đó hoàn thành; hoàn thành tất cả các bài thì khóa học hoàn thành. Bài không có câu hỏi thì nhân viên tự bấm "Hoàn thành bài này". Soạn nội dung ngay trong khung bên dưới bằng thanh công cụ như Word: chữ đậm, nghiêng, gạch chân, nhạt, cỡ chữ, màu chữ, căn lề, danh sách, chèn ảnh tại con trỏ, chèn bảng. Có thể dán trực tiếp nội dung (kể cả bảng) từ ChatGPT hoặc Word vào khung.</div>';
+  if(LN.ei>=d.lessons.length)LN.ei=d.lessons.length-1;if(LN.ei<0)LN.ei=0;
+  h+='<div class="lnsteps lnetabs">'+d.lessons.map(function(x,ix){return '<button type="button" class="lnstep'+(ix===LN.ei?' on':'')+'" data-ln="lsel" data-i="'+ix+'" title="'+esc(x.title||"Chưa đặt tên")+'">'+(ix+1)+'. '+esc((x.title||"Chưa đặt tên").slice(0,28))+'</button>';}).join("")+'<button type="button" class="lnstep q" data-ln="addl">+ Thêm bài học</button></div>';
   d.lessons.forEach(function(l,i){
-    h+='<div class="lnlc"><div class="lnlh"><b>Bài '+(i+1)+'</b><input type="text" '+lnP("lessons."+i+".title")+' value="'+esc(l.title)+'" placeholder="Tên bài học"><span class="lnmv"><button type="button" class="btn" data-ln="lup" data-i="'+i+'" title="Lên">↑</button><button type="button" class="btn" data-ln="ldn" data-i="'+i+'" title="Xuống">↓</button><button type="button" class="btn" data-ln="ldel" data-i="'+i+'">Xóa bài</button></span></div>';
+    if(i!==LN.ei)return;
+    h+='<div class="lnlc"><div class="lnlh"><b>Bài '+(i+1)+'/'+d.lessons.length+'</b><input type="text" '+lnP("lessons."+i+".title")+' value="'+esc(l.title)+'" placeholder="Tên bài học"><span class="lnmv"><button type="button" class="btn" data-ln="lup" data-i="'+i+'" title="Lên">↑</button><button type="button" class="btn" data-ln="ldn" data-i="'+i+'" title="Xuống">↓</button><button type="button" class="btn" data-ln="ldel" data-i="'+i+'">Xóa bài</button></span></div>';
     h+=lnRteHtml(i,l.html)
      +'<div class="lnqh">Kho câu hỏi của bài '+(i+1)+' ('+l.qs.length+' câu'+(d.nq>0&&d.nq<l.qs.length?', mỗi lượt rút '+d.nq:'')+')</div><div class="lnhint">Đây là kho câu hỏi của bài: có thể dán nhiều câu hơn số cần làm, mỗi lượt hệ thống rút ngẫu nhiên theo "Số câu mỗi lượt làm" ở đầu trang. Chọn đáp án đúng bằng nút tròn bên trái mỗi đáp án. Thứ tự câu và đáp án được xáo trộn mỗi lần làm bài.</div><div class="lnadd"><button type="button" class="btn" data-ln="pq" data-i="'+i+'">Dán câu hỏi từ ChatGPT / Gemini</button></div>'+(LN.pqOpen===i?lnPqHtml(i):'');
     l.qs.forEach(function(q,k){
@@ -2049,13 +2053,14 @@ function lnEditHtml(){
     h+='<div class="lnadd"><button type="button" class="btn" data-ln="addq" data-i="'+i+'">+ Thêm câu hỏi cho bài '+(i+1)+'</button></div></div>';
   });
   h+='<button type="button" class="btn" data-ln="addl">+ Thêm bài học</button><div class="lnsave"><span id="lnMsg" class="lnmsg"></span><button type="button" class="btn" data-ln="cancel">Hủy</button><button type="button" class="btn lnprim" data-ln="save">Lưu khóa học</button></div></div>';
+  if(LN.ask==="addl"){var cl=d.lessons[LN.ei]||{};h+='<div class="lnmodal"><div class="lnmbox"><h3>Thêm bài học mới</h3><p>Bạn đang soạn <b>Bài '+(LN.ei+1)+(cl.title?': '+esc(cl.title):'')+'</b>. Có lưu khóa học (gồm các thay đổi ở bài này) trước khi chuyển sang bài mới không?</p><p class="lnhint">Nếu chọn "Không lưu", nội dung đang soạn vẫn được giữ trên màn hình, nhưng chỉ lưu chính thức khi bạn bấm "Lưu khóa học".</p>'+(LN.askErr?'<p class="lnmsg">'+esc(LN.askErr)+'</p>':'')+'<div class="lnmbt"><button type="button" class="btn lnprim" data-ln="askyes">Lưu rồi thêm bài mới</button><button type="button" class="btn" data-ln="asknot">Không lưu, thêm bài mới</button><button type="button" class="btn" data-ln="askno">Hủy</button></div></div></div>';}
   return h;
 }
 function lnSet(o,p,v){var k=p.split("."),i;for(i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;}
 function lnPaths(c){var a=[];if(!c)return a;(c.lessons||[]).forEach(function(l){var re=/data-sp="([^"]+)"/g,m;while((m=re.exec(l.html||"")))a.push(m[1].replace(/&amp;/g,"&"));(l.blocks||[]).forEach(function(b){if(b.p)a.push(b.p);});(l.qs||[]).forEach(function(q){if(q.img&&q.img.p)a.push(q.img.p);});});return a;}
-function lnSave(){
+function lnSave(stay,cb){
   var d=LN.draft,m=$("lnMsg"),sb=window.supabaseClient;
-  function bad(t){if(m){m.textContent=t;m.style.color="var(--accent)";}}
+  function bad(t){if(stay){LN.askErr=t;fillLearn();return;}if(m){m.textContent=t;m.style.color="var(--accent)";}}
   if(!d)return;
   d.title=String(d.title||"").trim();if(!d.title)return bad("Nhập tên khóa học.");
   d.pass=Math.max(1,Math.min(100,Math.round(+d.pass||80)));d.time=Math.max(0,Math.min(180,Math.round(+d.time||0)));d.nq=Math.max(0,Math.min(500,Math.round(+d.nq||0)));
@@ -2069,9 +2074,11 @@ function lnSave(){
   }
   var doc={id:d.id,title:d.title,group:(d.group||"").trim(),desc:(d.desc||"").trim(),pass:d.pass,time:d.time,nq:d.nq,draft:!!d.draft,at:new Date().toISOString(),by:myUid||"",lessons:d.lessons};
   var old=LN.docs.filter(function(c){return c.id===d.id;})[0],btn=document.querySelector('[data-ln=save]');
-  if(btn){btn.disabled=true;btn.textContent="Đang lưu…";}
+  if(stay){[].slice.call(document.querySelectorAll(".lnmbt .btn")).forEach(function(x){x.disabled=true;});}
+  else if(btn){btn.disabled=true;btn.textContent="Đang lưu…";}
   Promise.resolve().then(function(){return db.doc("learn/"+d.id).set(doc);}).then(function(){
     if(old&&sb&&sb.storage){var keep=lnPaths(doc),gone=lnPaths(old).filter(function(p){return keep.indexOf(p)<0;});if(gone.length){try{sb.storage.from(LIB_BUCKET).remove(gone);}catch(e){}}}
+    if(stay){toast("Đã lưu khóa học");if(LN.ei>=d.lessons.length)LN.ei=d.lessons.length-1;if(cb)cb();return;}
     LN.draft=null;LN.v="list";toast("Đã lưu khóa học");fillLearn();window.scrollTo(0,0);
   }).catch(function(e){if(btn){btn.disabled=false;btn.textContent="Lưu khóa học";}var t=e&&(e.message||e.code)||"";bad("Chưa lưu được"+(t?": "+t:"."));toast("Chưa lưu được khóa học",5000);});
 }
@@ -2147,8 +2154,8 @@ function fillLearn(){
     else if(a==="pq"&&canEdit){LN.pqOpen=(LN.pqOpen===i)?-1:i;fillLearn();}
     else if(a==="pqgo"&&canEdit){lnPqGo(i);}
     else if(a==="pqprompt"){var okq=function(){toast("Đã sao chép lời nhắc. Dán vào ChatGPT hoặc Gemini.");},fbq=function(){var tq=$("lnPq");if(tq){tq.value=LN_PQ_PROMPT;tq.select();}toast("Lời nhắc đã hiện trong ô bên dưới, hãy sao chép thủ công rồi xóa đi.",6000);};try{navigator.clipboard.writeText(LN_PQ_PROMPT).then(okq,fbq);}catch(erq){fbq();}}
-    else if(a==="new"&&canEdit){LN.draft=lnNew();LN.pqOpen=-1;LN.cur=null;LN.v="edit";fillLearn();window.scrollTo(0,0);}
-    else if(a==="edit"&&canEdit){var c2=LN.docs.filter(function(x){return x.id===id;})[0];if(!c2)return;LN.draft=lnClone(c2);LN.pqOpen=-1;LN.cur=null;LN.v="edit";fillLearn();window.scrollTo(0,0);}
+    else if(a==="new"&&canEdit){LN.ei=0;LN.ask="";LN.askErr="";LN.draft=lnNew();LN.pqOpen=-1;LN.cur=null;LN.v="edit";fillLearn();window.scrollTo(0,0);}
+    else if(a==="edit"&&canEdit){LN.ei=0;LN.ask="";LN.askErr="";var c2=LN.docs.filter(function(x){return x.id===id;})[0];if(!c2)return;LN.draft=lnClone(c2);LN.pqOpen=-1;LN.cur=null;LN.v="edit";fillLearn();window.scrollTo(0,0);}
     else if(a==="hide"&&canEdit){
       var ch=LN.docs.filter(function(x){return x.id===id;})[0];if(!ch)return;
       var hd=lnClone(ch);hd.draft=!ch.draft;b.disabled=true;
@@ -2162,11 +2169,18 @@ function fillLearn(){
       Promise.resolve(p).then(function(){toast("Đã xóa khóa học");}).catch(function(){toast("Chưa xóa được.");});
     }
     else if(a==="save"&&canEdit){lnSave();}
+    else if(d&&canEdit&&a==="lsel"){lnSync(LN.ei);LN.ei=i;fillLearn();window.scrollTo(0,0);}
+    else if(d&&canEdit&&a==="addl"){lnSync(LN.ei);LN.ask="addl";LN.askErr="";fillLearn();}
+    else if(d&&canEdit&&a==="askno"){LN.ask="";LN.askErr="";fillLearn();}
+    else if(d&&canEdit&&(a==="asknot"||a==="askyes")){
+      var addNew=function(){d.lessons.push({id:lnId("l"),title:"",html:"",qs:[]});LN.ei=d.lessons.length-1;LN.ask="";LN.askErr="";fillLearn();window.scrollTo(0,0);};
+      if(a==="asknot")addNew();else lnSave(true,addNew);
+    }
     else if(d&&canEdit){
       if(a==="addl")d.lessons.push({id:lnId("l"),title:"",html:"",qs:[]});
-      else if(a==="ldel"){if(d.lessons.length>1)d.lessons.splice(i,1);else{toast("Cần giữ ít nhất một bài học.");return;}}
-      else if(a==="lup")moveArr(d.lessons,i,-1);
-      else if(a==="ldn")moveArr(d.lessons,i,1);
+      else if(a==="ldel"){if(d.lessons.length>1){d.lessons.splice(i,1);if(i<LN.ei)LN.ei--;if(LN.ei>=d.lessons.length)LN.ei=d.lessons.length-1;}else{toast("Cần giữ ít nhất một bài học.");return;}}
+      else if(a==="lup"){moveArr(d.lessons,i,-1);if(i>0)LN.ei=i-1;}
+      else if(a==="ldn"){moveArr(d.lessons,i,1);if(i<d.lessons.length-1)LN.ei=i+1;}
       else if(a==="addt")d.lessons[i].blocks.push({k:"t",v:""});
       else if(a==="bdel")d.lessons[i].blocks.splice(j,1);
       else if(a==="bup")moveArr(d.lessons[i].blocks,j,-1);
