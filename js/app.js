@@ -1618,7 +1618,7 @@ window.addEventListener("afterprint",function(){var p=$("tgPrint");if(p)p.remove
   window.addEventListener("resize",function(){if(on())tgRefresh();});
 })();
 /* ===== Thế giới học tập (Vận hành): ASM soạn khóa học + bài trắc nghiệm, nhân viên học và làm bài ===== */
-var LN={pqOpen:-1,loc:{},me:{ma:"",name:"",store:""},v:"list",cid:"",li:0,q:"",docs:[],rs:[],ready:false,rready:false,subd:false,draft:null,qz:null,res:null,rc:"",rq:"",urls:{},pend:{},name:"",live:false,busy:false};
+var LN={asm:false,tk:{},tmr:0,pqOpen:-1,loc:{},me:{ma:"",name:"",store:""},v:"list",cid:"",li:0,q:"",docs:[],rs:[],ready:false,rready:false,subd:false,draft:null,qz:null,res:null,rc:"",rq:"",urls:{},pend:{},name:"",live:false,busy:false};
 try{LN.name=localStorage.getItem("ln_name")||"";}catch(e){}
 function lnOn(){return tab==="van-hanh"&&sub==="hoc-tap";}
 function lnId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
@@ -1627,7 +1627,7 @@ function lnDt(s){var d=new Date(s);if(isNaN(d.getTime()))return "";function z(n)
 function lnQN(a){var r=[];(Array.isArray(a)?a:[]).forEach(function(q){if(!q||!Array.isArray(q.o))return;r.push({id:String(q.id||lnId("q")),q:String(q.q||""),o:q.o.map(String),a:+q.a||0,exp:String(q.exp||""),img:q.img||null});});return r;}
 function lnNQ(c){return c.lessons.reduce(function(s,l){return s+l.qs.length;},0);}
 function lnNorm(id,c){
-  var o={id:id,title:String(c.title||""),group:String(c.group||""),desc:String(c.desc||""),pass:+c.pass>0?Math.min(100,+c.pass):80,draft:!!c.draft,at:String(c.at||""),by:String(c.by||""),lessons:[]};
+  var o={id:id,title:String(c.title||""),group:String(c.group||""),desc:String(c.desc||""),pass:+c.pass>0?Math.min(100,+c.pass):80,time:+c.time>0?Math.min(180,Math.round(+c.time)):0,draft:!!c.draft,at:String(c.at||""),by:String(c.by||""),lessons:[]};
   (Array.isArray(c.lessons)?c.lessons:[]).forEach(function(l){if(!l)return;o.lessons.push({id:String(l.id||lnId("l")),title:String(l.title||""),html:(typeof l.html==="string")?l.html:lnBlocksToHtml((Array.isArray(l.blocks)?l.blocks:[]).filter(function(b){return b&&(b.k==="t"||b.k==="i");})),qs:lnQN(l.qs)});});
   var cq=lnQN(c.qs);
   if(cq.length&&o.lessons.length&&!o.lessons.some(function(l){return l.qs.length;}))o.lessons[o.lessons.length-1].qs=cq;
@@ -1639,6 +1639,20 @@ function lnDone(c){
   LN.rs.forEach(function(r){if(r.cid===c.id&&r.ok&&r.lid&&r.ma.trim().toLowerCase()===k)m[r.lid]=1;});
   var lc=LN.loc[lnPKey(c)];if(lc)Object.keys(lc).forEach(function(x){m[x]=1;});
   return m;
+}
+function lnTaken(c,l){
+  if(LN.asm)return null;
+  var k=LN.me.ma.trim().toLowerCase(),best=null;
+  LN.rs.forEach(function(r){if(r.cid===c.id&&r.lid===l.id&&r.t>0&&String(r.ma).trim().toLowerCase()===k&&(!best||String(r.at)>String(best.at)))best=r;});
+  return best||LN.tk[lnPKey(c)+"|"+l.id]||null;
+}
+function lnStopTimer(){if(LN.tmr){clearInterval(LN.tmr);LN.tmr=0;}}
+function lnFmt(s){function z(n){return (n<10?"0":"")+n;}return z(Math.floor(s/60))+":"+z(s%60);}
+function lnTick(){
+  if(!lnOn()||LN.v!=="quiz"||!LN.qz||!LN.qz.end){lnStopTimer();return;}
+  var s=Math.max(0,Math.ceil((LN.qz.end-Date.now())/1000)),e=$("lnTm");
+  if(e){e.textContent=lnFmt(s);if(e.parentNode)e.parentNode.classList.toggle("low",s<=60);}
+  if(s<=0){lnStopTimer();lnSubmit(true);}
 }
 function lnAllDone(c){var d=lnDone(c);return c.lessons.length>0&&c.lessons.every(function(l){return d[l.id];});}
 function lnSubscribe(){
@@ -1713,10 +1727,10 @@ function lnCards(){
     by[g].sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
     return '<div class="lbcat">'+esc(g)+'</div><div class="lncards">'+by[g].map(function(c){
       var nq=lnNQ(c);
-      return '<div class="lncard2"><div class="lnct">'+esc(c.title)+(c.draft?' <span class="lnchip dr">Bản nháp</span>':'')+'</div>'
+      return '<div class="lncard2"><div class="lnct">'+esc(c.title)+(c.draft?' <span class="lnchip dr">Đang ẩn với cửa hàng</span>':'')+'</div>'
        +(c.desc?'<div class="lncd">'+esc(c.desc)+'</div>':'')
-       +'<div class="lncm">'+c.lessons.length+' bài học'+(nq?' · '+nq+' câu hỏi · mỗi bài đạt từ '+c.pass+'%':'')+'</div>'
-       +'<div class="lnbt"><button type="button" class="btn" data-ln="open" data-id="'+esc(c.id)+'">Vào học</button>'+(canEdit?'<button type="button" class="btn" data-ln="edit" data-id="'+esc(c.id)+'">Sửa</button><button type="button" class="btn" data-ln="del" data-id="'+esc(c.id)+'">Xóa</button>':'')+'</div></div>';
+       +'<div class="lncm">'+c.lessons.length+' bài học'+(nq?' · '+nq+' câu hỏi · mỗi bài đạt từ '+c.pass+'%'+(c.time?' · '+c.time+' phút/bài':''):'')+'</div>'
+       +'<div class="lnbt"><button type="button" class="btn" data-ln="open" data-id="'+esc(c.id)+'">Vào học</button>'+(canEdit?'<button type="button" class="btn" data-ln="hide" data-id="'+esc(c.id)+'" title="'+(c.draft?'Hiện khóa học cho cửa hàng':'Ẩn khóa học, cửa hàng không nhìn thấy')+'">'+(c.draft?'Hiện':'Ẩn')+'</button><button type="button" class="btn" data-ln="edit" data-id="'+esc(c.id)+'">Sửa</button><button type="button" class="btn" data-ln="del" data-id="'+esc(c.id)+'">Xóa</button>':'')+'</div></div>';
     }).join("")+'</div>';
   }).join("");
 }
@@ -1732,8 +1746,8 @@ function lnGateHtml(){
   var opts='<option value="">Chọn cửa hàng</option>'+STORES.slice().sort(function(a,b){return +a.id-+b.id;}).map(function(s){return '<option value="'+esc(s.id)+'"'+(String(s.id)===sel?" selected":"")+'>'+esc(s.id+" - "+s.n)+'</option>';}).join("");
   return '<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button></div><div class="lngate"><h2>'+esc(c.title)+'</h2><div class="lnmeta">'+c.lessons.length+' bài học'+(lnNQ(c)?' · '+lnNQ(c)+' câu hỏi kiểm tra':'')+'</div>'
    +'<p class="lnhint">Nhập thông tin người học để lưu kết quả.</p>'
-   +'<label class="lnname">Mã nhân viên<input type="text" id="lnMa" value="'+esc(LN.me.ma)+'" autocomplete="off"></label>'
-   +'<label class="lnname">Họ tên<input type="text" id="lnNm" value="'+esc(LN.me.name)+'" autocomplete="off"></label>'
+   +'<label class="lnname">Mã nhân viên<span class="lnex">VD: B14623</span><input type="text" id="lnMa" value="'+esc(LN.me.ma)+'" placeholder="VD: B14623" autocomplete="off"></label>'
+   +'<label class="lnname">Họ tên<span class="lnex">VD: Trần Thị Linh</span><input type="text" id="lnNm" value="'+esc(LN.me.name)+'" placeholder="VD: Trần Thị Linh" autocomplete="off"></label>'
    +'<label class="lnname">Cửa hàng<select id="lnSt" style="font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg)">'+opts+'</select></label>'
    +'<div class="lnsave" style="justify-content:flex-start"><button type="button" class="btn lnprim" data-ln="start">Bắt đầu học</button><span id="lnMsg" class="lnmsg"></span></div></div>';
 }
@@ -1746,30 +1760,51 @@ function lnLearnHtml(){
   var l=c.lessons[LN.li]||c.lessons[0],n=c.lessons.length,last=LN.li>=n-1,d=lnDone(c),all=lnAllDone(c),nd=c.lessons.filter(function(x){return d[x.id];}).length;
   var h='<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button><div class="lncn">'+esc(c.title)+'</div></div>'
    +'<div class="lnprog"><div class="lnbar2"><i style="width:'+Math.round(nd*100/n)+'%"></i></div><span>Đã hoàn thành '+nd+'/'+n+' bài</span></div>'
+   +(LN.asm?'<div class="lnhint" style="max-width:760px">Chế độ ASM: không cần nhập thông tin người học. Bài kiểm tra làm thử không được lưu vào báo cáo và có thể làm lại.</div>':'')
    +(all?'<div class="lnscore ok"><div class="lnbig">✓</div><div><b>Chúc mừng '+esc(LN.me.name)+'!</b><div>Bạn đã hoàn thành tất cả các bài của khóa học này.</div></div></div>':'')
    +lnStepsHtml(c);
   if(!l)return h+'<p class="rohint">Khóa học chưa có bài học.</p>';
   h+='<article class="lnbody"><div class="lnmeta">Bài '+(LN.li+1)+'/'+n+(d[l.id]?' · <span class="lnck2">✓ Đã hoàn thành</span>':'')+'</div><h2>'+esc(l.title)+'</h2>';
   h+='<div class="lnrich">'+lnSan(l.html)+'</div>';
-  var right="";
-  if(!d[l.id])right=l.qs.length?'<button type="button" class="btn lnprim" data-ln="quiz">Làm bài kiểm tra bài này →</button>':'<button type="button" class="btn lnprim" data-ln="mark">Hoàn thành bài này</button>';
-  else{
-    if(l.qs.length)right+='<button type="button" class="btn" data-ln="quiz">Làm lại bài kiểm tra</button> ';
+  var right="",tk=l.qs.length?lnTaken(c,l):null;
+  if(!d[l.id]){
+    if(l.qs.length)right=tk?'':'<button type="button" class="btn lnprim" data-ln="quiz">Làm bài kiểm tra bài này'+(c.time?' ('+c.time+' phút)':'')+' →</button>';
+    else right='<button type="button" class="btn lnprim" data-ln="mark">Hoàn thành bài này</button>';
+  }else{
     right+=last?'<button type="button" class="btn lnprim" data-ln="list">Về danh sách khóa học</button>':'<button type="button" class="btn lnprim" data-ln="next">Bài tiếp →</button>';
   }
-  h+='</article><div class="lnnav">'+(LN.li>0?'<button type="button" class="btn" data-ln="prev">← Bài trước</button>':'<span></span>')+'<span class="lnrt">'+right+'</span></div>';
+  if(tk)h+='</article><div class="lnscore '+(tk.ok?"ok":"no")+'" style="margin-top:14px"><div class="lnbig">'+tk.pct+'%</div><div><b>Bạn đã làm bài kiểm tra này: đúng '+tk.n+'/'+tk.t+' câu'+(tk.ok?' · Đạt':' · Chưa đạt')+'</b><div>Mỗi bài kiểm tra chỉ làm một lần, không thể làm lại.'+(tk.ok?'':' Hãy liên hệ quản lý khu vực nếu cần được làm lại.')+'</div></div></div><div class="lnnav">'+(LN.li>0?'<button type="button" class="btn" data-ln="prev">← Bài trước</button>':'<span></span>')+'<span class="lnrt">'+right+'</span></div>';
+  else   h+='</article><div class="lnnav">'+(LN.li>0?'<button type="button" class="btn" data-ln="prev">← Bài trước</button>':'<span></span>')+'<span class="lnrt">'+right+'</span></div>';
   return h;
 }
 function lnShuffle(n){var a=[],i,j,t;for(i=0;i<n;i++)a.push(i);for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function lnStartQuiz(){
   var c=lnCourse(),l=c&&c.lessons[LN.li];if(!l||!l.qs.length)return;
-  LN.qz={ord:l.qs.map(function(q){return lnShuffle(q.o.length);}),qo:lnShuffle(l.qs.length),ans:{},miss:""};
+  if(!LN.rready){toast("Đang tải dữ liệu, hãy thử lại sau vài giây.");return;}
+  if(lnTaken(c,l)){toast("Bạn đã làm bài kiểm tra này rồi, không thể làm lại.",5000);fillLearn();return;}
+  LN.v="qintro";fillLearn();window.scrollTo(0,0);
+}
+function lnIntroHtml(){
+  var c=lnCourse(),l=c&&c.lessons[LN.li];if(!c||!l)return "";
+  return '<div class="lntop"><button type="button" class="btn" data-ln="review">← Về bài học</button><div class="lncn">'+esc(c.title)+'</div></div>'
+   +'<article class="lnbody"><div class="lnmeta">Bài '+(LN.li+1)+': '+esc(l.title)+'</div><h2>Bài kiểm tra</h2>'
+   +'<ul class="lnrules"><li><b>'+l.qs.length+' câu hỏi</b> trắc nghiệm, cần đạt <b>'+c.pass+'%</b> để hoàn thành bài.</li>'
+   +'<li>Thời gian làm bài: <b>'+(c.time?c.time+' phút':'không giới hạn')+'</b>'+(c.time?'. Hết giờ hệ thống tự nộp bài.':'.')+'</li>'
+   +'<li>'+(LN.asm?'Chế độ ASM: làm thử, <b>không lưu kết quả</b> và được làm nhiều lần.':'Mỗi người chỉ được làm <b>một lần</b>. Sau khi nộp bài sẽ <b>không làm lại</b> được.')+'</li></ul>'
+   +'<div class="lnnav"><span></span><span class="lnrt"><button type="button" class="btn" data-ln="review">Quay lại bài học</button> <button type="button" class="btn lnprim" data-ln="qgo">Bắt đầu làm bài</button></span></div></article>';
+}
+function lnBeginQuiz(){
+  var c=lnCourse(),l=c&&c.lessons[LN.li];if(!l||!l.qs.length)return;
+  if(lnTaken(c,l)){toast("Bạn đã làm bài kiểm tra này rồi, không thể làm lại.",5000);LN.v="learn";fillLearn();return;}
+  LN.qz={ord:l.qs.map(function(q){return lnShuffle(q.o.length);}),qo:lnShuffle(l.qs.length),ans:{},miss:"",end:c.time?Date.now()+c.time*60000:0};
   LN.v="quiz";fillLearn();window.scrollTo(0,0);
+  lnStopTimer();if(LN.qz.end){lnTick();LN.tmr=setInterval(lnTick,1000);}
 }
 function lnQuizHtml(){
   var c=lnCourse(),l=c&&c.lessons[LN.li];if(!c||!l||!LN.qz)return "";
   var h='<div class="lntop"><button type="button" class="btn" data-ln="review">← Về bài học</button><div class="lncn">'+esc(c.title)+'</div></div>'
-   +'<article class="lnbody"><div class="lnmeta">Bài '+(LN.li+1)+': '+esc(l.title)+'</div><h2>Bài kiểm tra</h2><div class="lnmeta">'+l.qs.length+' câu hỏi · cần đạt '+c.pass+'% để hoàn thành bài · chọn một đáp án cho mỗi câu</div>';
+   +'<article class="lnbody"><div class="lnmeta">Bài '+(LN.li+1)+': '+esc(l.title)+'</div><h2>Bài kiểm tra</h2><div class="lnmeta">'+l.qs.length+' câu hỏi · cần đạt '+c.pass+'% để hoàn thành bài · chọn một đáp án cho mỗi câu</div>'
+   +(LN.qz.end?'<div class="lntimer">Thời gian còn lại <b id="lnTm">'+lnFmt(Math.max(0,Math.ceil((LN.qz.end-Date.now())/1000)))+'</b></div>':'');
   LN.qz.qo.forEach(function(qi,k){
     var q=l.qs[qi];
     h+='<div class="lnq'+(LN.qz.miss===String(qi)?' miss':'')+'" id="lnq'+qi+'"><div class="lnqt"><span>Câu '+(k+1)+'.</span> '+esc(q.q)+'</div>'+(q.img?'<figure class="lnfig">'+lnImg(q.img)+'</figure>':'')
@@ -1780,17 +1815,19 @@ function lnQuizHtml(){
 function lnRec(c,l,n,t,pct,ok){
   var id=lnId("r"),doc={id:id,cid:c.id,ct:c.title,lid:l.id,lt:l.title,name:LN.me.name,ma:LN.me.ma,store:LN.me.store,n:n,t:t,pct:pct,ok:ok,at:new Date().toISOString(),by:myUid||""};
   if(ok){var k=lnPKey(c);(LN.loc[k]=LN.loc[k]||{})[l.id]=1;}
+  if(LN.asm)return Promise.resolve();
   return Promise.resolve().then(function(){return db.doc("learnres/"+c.id+"_"+id).set(doc);});
 }
-function lnSubmit(){
+function lnSubmit(force){
   var c=lnCourse(),l=c&&c.lessons[LN.li];if(!l||!LN.qz||LN.busy)return;
-  var first="";for(var i=0;i<LN.qz.qo.length;i++){var qi=LN.qz.qo[i];if(LN.qz.ans[qi]===undefined){first=String(qi);break;}}
+  var first="";if(!force)for(var i=0;i<LN.qz.qo.length;i++){var qi=LN.qz.qo[i];if(LN.qz.ans[qi]===undefined){first=String(qi);break;}}
   if(first!==""){LN.qz.miss=first;var m=$("lnQm");if(m){m.textContent="Còn câu chưa chọn đáp án.";}[].slice.call(document.querySelectorAll(".lnq.miss")).forEach(function(e){e.classList.remove("miss");});var el=$("lnq"+first);if(el){el.classList.add("miss");el.scrollIntoView({block:"center"});}return;}
   var ok=0;l.qs.forEach(function(q,qi){if(LN.qz.ans[qi]===q.a)ok++;});
   var t=l.qs.length,pct=Math.round(ok*100/t),pass=pct>=c.pass;
-  LN.res={n:ok,t:t,pct:pct,ok:pass,ans:Object.assign({},LN.qz.ans),saved:false};
+  lnStopTimer();if(!LN.asm)LN.tk[lnPKey(c)+"|"+l.id]={n:ok,t:t,pct:pct,ok:pass,at:new Date().toISOString()};
+  LN.res={n:ok,t:t,pct:pct,ok:pass,ans:Object.assign({},LN.qz.ans),saved:false,timeout:!!force};
   LN.busy=true;
-  lnRec(c,l,ok,t,pct,pass).then(function(){LN.res.saved=true;LN.busy=false;var e=$("lnSv");if(e)e.textContent="Đã lưu kết quả.";}).catch(function(){LN.busy=false;var e=$("lnSv");if(e)e.textContent="Chưa lưu được kết quả lên hệ thống.";});
+  lnRec(c,l,ok,t,pct,pass).then(function(){LN.res.saved=true;LN.busy=false;var e=$("lnSv");if(e)e.textContent=LN.asm?"Chế độ ASM: kết quả làm thử không lưu vào báo cáo.":"Đã lưu kết quả.";}).catch(function(){LN.busy=false;var e=$("lnSv");if(e)e.textContent="Chưa lưu được kết quả lên hệ thống.";});
   LN.v="result";fillLearn();window.scrollTo(0,0);
 }
 function lnMark(){
@@ -1803,9 +1840,9 @@ function lnResultHtml(){
   var c=lnCourse(),l=c&&c.lessons[LN.li],r=LN.res;if(!c||!l||!r)return "";
   var last=LN.li>=c.lessons.length-1,all=lnAllDone(c);
   var h='<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button><div class="lncn">'+esc(c.title)+'</div></div>'
-   +'<div class="lnscore '+(r.ok?"ok":"no")+'"><div class="lnbig">'+r.pct+'%</div><div><b>'+(r.ok?"Đạt yêu cầu: bài "+(LN.li+1)+" đã hoàn thành":"Chưa đạt, hãy học lại và làm lại")+'</b><div>Bài '+(LN.li+1)+': '+esc(l.title)+'</div><div>Đúng '+r.n+'/'+r.t+' câu · cần đạt '+c.pass+'%</div><div class="lnmeta" id="lnSv">'+(r.saved?"Đã lưu kết quả.":"Đang lưu kết quả…")+'</div></div></div>'
+   +'<div class="lnscore '+(r.ok?"ok":"no")+'"><div class="lnbig">'+r.pct+'%</div><div><b>'+(r.ok?"Đạt yêu cầu: bài "+(LN.li+1)+" đã hoàn thành":"Chưa đạt. Mỗi bài chỉ làm một lần, hãy liên hệ quản lý khu vực nếu cần được làm lại")+'</b><div>Bài '+(LN.li+1)+': '+esc(l.title)+'</div><div>Đúng '+r.n+'/'+r.t+' câu · cần đạt '+c.pass+'%</div><div class="lnmeta" id="lnSv">'+(r.saved?(LN.asm?"Chế độ ASM: kết quả làm thử không lưu vào báo cáo.":"Đã lưu kết quả."):"Đang lưu kết quả…")+'</div></div></div>'
    +(all&&r.ok?'<div class="lnscore ok"><div class="lnbig">✓</div><div><b>Chúc mừng '+esc(LN.me.name)+'!</b><div>Bạn đã hoàn thành tất cả các bài của khóa học.</div></div></div>':'')
-   +'<div class="lnnav"><span><button type="button" class="btn" data-ln="redo">Làm lại bài kiểm tra</button> <button type="button" class="btn" data-ln="review">Xem lại bài học</button></span>'
+   +(r.timeout?'<p class="lnmsg" style="color:var(--accent);margin:0 0 8px">Đã hết thời gian làm bài, hệ thống tự nộp bài. Câu chưa chọn đáp án tính là sai.</p>':'')+'<div class="lnnav"><span><button type="button" class="btn" data-ln="review">Xem lại bài học</button></span>'
    +(r.ok?(last?'<button type="button" class="btn lnprim" data-ln="list">Về danh sách khóa học</button>':'<button type="button" class="btn lnprim" data-ln="next">Bài tiếp →</button>'):'')+'</div><h3 class="lnrh">Đáp án chi tiết</h3>';
   l.qs.forEach(function(q,qi){
     var mine=r.ans[qi],good=mine===q.a;
@@ -1820,6 +1857,15 @@ function lnResultsHtml(){
   return '<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button><div class="lncn">Kết quả học tập</div></div>'
    +'<div class="lbfilt"><label>Khóa học<select id="lnRc">'+opts+'</select></label><label>Tìm theo mã NV, tên hoặc cửa hàng<input type="text" id="lnRq" value="'+esc(LN.rq)+'" autocomplete="off" style="font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"></label></div><div id="lnRt">'+lnResRows()+'</div>';
 }
+function lnResetRes(b,id){
+  if(b.getAttribute("data-c")!=="1"){b.setAttribute("data-c","1");b.textContent="Bấm lần nữa để xác nhận";setTimeout(function(){if(b.isConnected){b.setAttribute("data-c","");b.textContent="Cho làm lại";}},3000);return;}
+  var r=LN.rs.filter(function(x){return x.id===id;})[0];if(!r)return;
+  var p;try{p=db.doc("learnres/"+id).delete();}catch(er){toast("Chưa thực hiện được.");return;}
+  Promise.resolve(p).then(function(){
+    var k=r.cid+"|"+r.ma.trim().toLowerCase();delete LN.tk[k+"|"+r.lid];if(LN.loc[k])delete LN.loc[k][r.lid];
+    toast("Đã cho "+(r.name||r.ma)+" làm lại bài kiểm tra này.");
+  }).catch(function(){toast("Chưa thực hiện được.");});
+}
 function lnResRows(){
   var q=LN.rq.trim().toLowerCase();
   var a=LN.rs.filter(function(r){return (!LN.rc||r.cid===LN.rc)&&(!q||(r.name+" "+r.ma+" "+r.store).toLowerCase().indexOf(q)>=0);}).sort(function(x,y){return String(y.at).localeCompare(String(x.at));});
@@ -1833,8 +1879,8 @@ function lnResRows(){
   h+='</tbody></table></div><h3 class="lnrh">Các lượt làm bài</h3>';
   var ok=a.filter(function(r){return r.ok;}).length,avg=Math.round(a.reduce(function(s,r){return s+r.pct;},0)/a.length);
   h+='<div class="lnsum"><div><b>'+a.length+'</b><span>lượt làm bài</span></div><div><b>'+Math.round(ok*100/a.length)+'%</b><span>lượt đạt</span></div><div><b>'+avg+'%</b><span>điểm trung bình</span></div></div>'
-   +'<div class="tgwrap"><table class="tgtbl" style="min-width:720px"><thead><tr><th>Thời gian</th><th>Mã NV</th><th>Họ tên</th><th>Cửa hàng</th><th>Khóa học</th><th>Bài</th><th>Điểm</th><th>Kết quả</th></tr></thead><tbody>';
-  a.slice(0,300).forEach(function(r){h+='<tr><td>'+esc(lnDt(r.at))+'</td><td>'+esc(r.ma||"—")+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.store||"—")+'</td><td>'+esc(r.ct)+'</td><td>'+esc(r.lt||"—")+'</td><td>'+(r.t?r.n+'/'+r.t+' ('+r.pct+'%)':'—')+'</td><td><span class="lnchip '+(r.ok?"ok":"no")+'">'+(r.ok?"Đạt":"Chưa đạt")+'</span></td></tr>';});
+   +'<div class="tgwrap"><table class="tgtbl" style="min-width:720px"><thead><tr><th>Thời gian</th><th>Mã NV</th><th>Họ tên</th><th>Cửa hàng</th><th>Khóa học</th><th>Bài</th><th>Điểm</th><th>Kết quả</th><th></th></tr></thead><tbody>';
+  a.slice(0,300).forEach(function(r){h+='<tr><td>'+esc(lnDt(r.at))+'</td><td>'+esc(r.ma||"—")+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.store||"—")+'</td><td>'+esc(r.ct)+'</td><td>'+esc(r.lt||"—")+'</td><td>'+(r.t?r.n+'/'+r.t+' ('+r.pct+'%)':'—')+'</td><td><span class="lnchip '+(r.ok?"ok":"no")+'">'+(r.ok?"Đạt":"Chưa đạt")+'</span></td><td>'+(r.t>0?'<button type="button" class="btn" data-ln="rdel" data-id="'+esc(r.id)+'">Cho làm lại</button>':'')+'</td></tr>';});
   return h+'</tbody></table></div>'+(a.length>300?'<p class="rohint">Hiển thị 300 lượt mới nhất.</p>':'');
 }
 /* ---- dán câu hỏi trắc nghiệm từ ChatGPT / Gemini ---- */
@@ -1956,7 +2002,7 @@ function lnPqGo(i){
 }
 
 /* ---- soạn khóa học (ASM) ---- */
-function lnNew(){return {id:lnId("c"),title:"",group:"",desc:"",pass:80,draft:false,at:"",by:"",lessons:[{id:lnId("l"),title:"",html:"",qs:[]}]};}
+function lnNew(){return {id:lnId("c"),title:"",group:"",desc:"",pass:80,time:0,draft:false,at:"",by:"",lessons:[{id:lnId("l"),title:"",html:"",qs:[]}]};}
 function lnP(p){return 'data-p="'+p+'"';}
 function lnEditHtml(){
   var d=LN.draft;if(!d)return "";
@@ -1964,7 +2010,9 @@ function lnEditHtml(){
   var h='<div class="lntop"><button type="button" class="btn" data-ln="cancel">← Hủy, về danh sách</button><div class="lncn">'+(LN.docs.some(function(c){return c.id===d.id;})?"Sửa khóa học":"Tạo khóa học")+'</div></div><div class="lnedit">'
    +'<div class="lbfg"><label>Tên khóa học<input type="text" '+lnP("title")+' value="'+esc(d.title)+'" placeholder="Ví dụ: Quy trình đón khách"></label>'
    +'<label>Nhóm khóa học<input type="text" '+lnP("group")+' list="lnGs" value="'+esc(d.group)+'" placeholder="Ví dụ: Bán hàng, Vận hành"><datalist id="lnGs">'+Object.keys(gs).map(function(g){return '<option value="'+esc(g)+'">';}).join("")+'</datalist></label>'
-   +'<label>Điểm đạt mỗi bài kiểm tra (%)<input type="number" min="1" max="100" '+lnP("pass")+' value="'+esc(d.pass)+'"></label></div>'
+   +'<label>Điểm đạt mỗi bài kiểm tra (%)<input type="number" min="1" max="100" '+lnP("pass")+' value="'+esc(d.pass)+'"></label>'
+   +'<label>Thời gian làm mỗi bài kiểm tra (phút)<input type="number" min="0" max="180" '+lnP("time")+' value="'+esc(d.time||0)+'" placeholder="0 = không giới hạn"></label></div>'
+   +'<div class="lnhint">Thời gian làm bài tính cho từng bài kiểm tra, đặt 0 nếu không giới hạn. Hết giờ hệ thống tự nộp bài. Mỗi nhân viên (theo mã NV) chỉ được làm mỗi bài kiểm tra một lần; muốn cho làm lại, vào "Kết quả học tập" bấm "Cho làm lại" ở lượt làm bài đó.</div>'
    +'<label class="lnl">Mô tả ngắn<textarea rows="2" '+lnP("desc")+' placeholder="Khóa học này giúp nhân viên…">'+esc(d.desc)+'</textarea></label>'
    +'<label class="lnck"><input type="checkbox" '+lnP("draft")+(d.draft?" checked":"")+'> Ẩn khóa học với nhân viên (đang soạn)</label>'
    +'<h3 class="lnh">Các bài học</h3><div class="lnhint">Mỗi bài có nội dung và bài trắc nghiệm riêng. Nhân viên làm đạt bài trắc nghiệm thì bài đó hoàn thành; hoàn thành tất cả các bài thì khóa học hoàn thành. Bài không có câu hỏi thì nhân viên tự bấm "Hoàn thành bài này". Soạn nội dung ngay trong khung bên dưới bằng thanh công cụ như Word: chữ đậm, nghiêng, gạch chân, nhạt, cỡ chữ, màu chữ, căn lề, danh sách, chèn ảnh tại con trỏ, chèn bảng. Có thể dán trực tiếp nội dung (kể cả bảng) từ ChatGPT hoặc Word vào khung.</div>';
@@ -1992,7 +2040,7 @@ function lnSave(){
   function bad(t){if(m){m.textContent=t;m.style.color="var(--accent)";}}
   if(!d)return;
   d.title=String(d.title||"").trim();if(!d.title)return bad("Nhập tên khóa học.");
-  d.pass=Math.max(1,Math.min(100,Math.round(+d.pass||80)));
+  d.pass=Math.max(1,Math.min(100,Math.round(+d.pass||80)));d.time=Math.max(0,Math.min(180,Math.round(+d.time||0)));
   d.lessons=d.lessons.filter(function(l){return (l.title||"").trim()||lnHasContent(l.html||"")||(l.qs||[]).length;});
   if(!d.lessons.length)return bad("Khóa học cần ít nhất một bài học.");
   for(var i=0;i<d.lessons.length;i++){
@@ -2001,7 +2049,7 @@ function lnSave(){
     l.qs=(l.qs||[]).filter(function(q){return (q.q||"").trim()||q.o.some(function(o){return (o||"").trim();});});
     for(var k=0;k<l.qs.length;k++){var q=l.qs[k];if(!(q.q||"").trim())return bad("Bài "+(i+1)+", câu "+(k+1)+" chưa có nội dung câu hỏi.");if(q.o.some(function(o){return !(o||"").trim();}))return bad("Bài "+(i+1)+", câu "+(k+1)+" có đáp án để trống. Hãy nhập hoặc xóa đáp án đó.");if(!(q.a>=0&&q.a<q.o.length))q.a=0;}
   }
-  var doc={id:d.id,title:d.title,group:(d.group||"").trim(),desc:(d.desc||"").trim(),pass:d.pass,draft:!!d.draft,at:new Date().toISOString(),by:myUid||"",lessons:d.lessons};
+  var doc={id:d.id,title:d.title,group:(d.group||"").trim(),desc:(d.desc||"").trim(),pass:d.pass,time:d.time,draft:!!d.draft,at:new Date().toISOString(),by:myUid||"",lessons:d.lessons};
   var old=LN.docs.filter(function(c){return c.id===d.id;})[0],btn=document.querySelector('[data-ln=save]');
   if(btn){btn.disabled=true;btn.textContent="Đang lưu…";}
   Promise.resolve().then(function(){return db.doc("learn/"+d.id).set(doc);}).then(function(){
@@ -2016,6 +2064,7 @@ function fillLearn(){
   if(LN.v==="edit"&&canEdit)h=lnEditHtml();
   else if(LN.v==="gate")h=lnGateHtml();
   else if(LN.v==="learn")h=(LN.me.name&&LN.me.ma&&LN.me.store)?lnLearnHtml():lnGateHtml();
+  else if(LN.v==="qintro")h=lnIntroHtml();
   else if(LN.v==="quiz")h=lnQuizHtml();
   else if(LN.v==="result")h=lnResultHtml();
   else if(LN.v==="results"&&canEdit)h=lnResultsHtml();
@@ -2062,14 +2111,16 @@ function fillLearn(){
   m.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-ln]");if(!b||!lnOn())return;
     var a=b.getAttribute("data-ln"),id=b.getAttribute("data-id"),i=+b.getAttribute("data-i"),j=+b.getAttribute("data-j"),d=LN.draft;
-    if(a==="list"||a==="cancel"){LN.me={ma:"",name:"",store:""};LN.v="list";LN.draft=null;LN.qz=null;fillLearn();window.scrollTo(0,0);}
-    else if(a==="open"){var c=LN.docs.filter(function(x){return x.id===id;})[0];if(!c)return;LN.cid=id;LN.li=0;LN.me={ma:"",name:"",store:""};LN.v="gate";fillLearn();window.scrollTo(0,0);}
+    if(a==="list"||a==="cancel"){lnStopTimer();LN.me={ma:"",name:"",store:""};LN.v="list";LN.draft=null;LN.qz=null;fillLearn();window.scrollTo(0,0);}
+    else if(a==="open"){var c=LN.docs.filter(function(x){return x.id===id;})[0];if(!c)return;LN.cid=id;LN.li=0;LN.asm=!!canEdit;LN.loc={};LN.me=LN.asm?{ma:"ASM",name:"ASM",store:"ASM"}:{ma:"",name:"",store:""};LN.name=LN.me.name;LN.v=LN.asm?"learn":"gate";fillLearn();window.scrollTo(0,0);}
     else if(a==="start"){var ma=($("lnMa").value||"").trim(),nm2=($("lnNm").value||"").trim(),st=$("lnSt").value,ms=$("lnMsg");LN.me={ma:ma,name:nm2,store:st};if(!ma||!nm2||!st){if(ms)ms.textContent="Hãy nhập mã nhân viên, họ tên và chọn cửa hàng.";return;}LN.name=nm2;LN.v="learn";fillLearn();window.scrollTo(0,0);}
     else if(a==="go"){LN.v="learn";LN.li=i;LN.qz=null;fillLearn();window.scrollTo(0,0);}
     else if(a==="next"){LN.li++;LN.v="learn";fillLearn();window.scrollTo(0,0);}
     else if(a==="mark"){lnMark();}
     else if(a==="prev"){LN.li=Math.max(0,LN.li-1);fillLearn();window.scrollTo(0,0);}
-    else if(a==="quiz"||a==="redo"){lnStartQuiz();}
+    else if(a==="quiz"){lnStartQuiz();}
+    else if(a==="qgo"){lnBeginQuiz();}
+    else if(a==="rdel"&&canEdit){lnResetRes(b,id);}
     else if(a==="review"){LN.v="learn";fillLearn();window.scrollTo(0,0);}
     else if(a==="submit"){lnSubmit();}
     else if(a==="results"&&canEdit){LN.v="results";fillLearn();}
@@ -2078,6 +2129,11 @@ function fillLearn(){
     else if(a==="pqprompt"){var okq=function(){toast("Đã sao chép lời nhắc. Dán vào ChatGPT hoặc Gemini.");},fbq=function(){var tq=$("lnPq");if(tq){tq.value=LN_PQ_PROMPT;tq.select();}toast("Lời nhắc đã hiện trong ô bên dưới, hãy sao chép thủ công rồi xóa đi.",6000);};try{navigator.clipboard.writeText(LN_PQ_PROMPT).then(okq,fbq);}catch(erq){fbq();}}
     else if(a==="new"&&canEdit){LN.draft=lnNew();LN.pqOpen=-1;LN.cur=null;LN.v="edit";fillLearn();window.scrollTo(0,0);}
     else if(a==="edit"&&canEdit){var c2=LN.docs.filter(function(x){return x.id===id;})[0];if(!c2)return;LN.draft=lnClone(c2);LN.pqOpen=-1;LN.cur=null;LN.v="edit";fillLearn();window.scrollTo(0,0);}
+    else if(a==="hide"&&canEdit){
+      var ch=LN.docs.filter(function(x){return x.id===id;})[0];if(!ch)return;
+      var hd=lnClone(ch);hd.draft=!ch.draft;b.disabled=true;
+      Promise.resolve().then(function(){return db.doc("learn/"+id).set(hd);}).then(function(){toast(hd.draft?"Đã ẩn khóa học, cửa hàng sẽ không nhìn thấy.":"Đã hiện khóa học cho cửa hàng.");}).catch(function(){b.disabled=false;toast("Chưa thực hiện được.",4000);});
+    }
     else if(a==="del"&&canEdit){
       if(b.getAttribute("data-c")!=="1"){b.setAttribute("data-c","1");b.textContent="Bấm lần nữa để xóa";setTimeout(function(){if(b.isConnected){b.setAttribute("data-c","");b.textContent="Xóa";}},3000);return;}
       var dx=LN.docs.filter(function(x){return x.id===id;})[0],sb=window.supabaseClient;
