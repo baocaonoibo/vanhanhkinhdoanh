@@ -363,10 +363,10 @@
       return { docs: rdocs, error: null };
     }
 
-    if (col === "library") {
+    if (col === "library" || col === "learn" || col === "learnres") {
       var libRows = [], libErr = null;
       for (var lpg = 0; lpg < 10; lpg++) {
-        var lr = await sb.from("activity_logs").select("id, action_type, details, created_at").like("action_type", "library/%").order("created_at", { ascending: true }).order("id", { ascending: true }).range(lpg * 1000, lpg * 1000 + 999);
+        var lr = await sb.from("activity_logs").select("id, action_type, details, created_at").like("action_type", col + "/%").order("created_at", { ascending: true }).order("id", { ascending: true }).range(lpg * 1000, lpg * 1000 + 999);
         if (lr.error) { libErr = lr.error; break; }
         var ld = Array.isArray(lr.data) ? lr.data : [];
         libRows = libRows.concat(ld);
@@ -377,7 +377,7 @@
       libRows.forEach(function (row) {
         var pl = parseDetails(row.details);
         if (!pl) return;
-        var lid = pl.id || String(row.action_type || "").slice("library/".length);
+        var lid = pl.id || String(row.action_type || "").slice(col.length + 1);
         if (pl._deleted) { delete libMap[lid]; return; }
         libMap[lid] = pl;
       });
@@ -630,7 +630,7 @@
         if (col === "roster") {
           await notifyCollection("roster");
         }
-        if (col === "orders" || col === "transfer" || col === "library") {
+        if (col === "orders" || col === "transfer" || col === "library" || col === "learn" || col === "learnres") {
           await notifyCollection(col);
         }
         if (col === "report") {
@@ -667,9 +667,9 @@
           } catch (e2) {}
           await notifyCollection("tasks");
         }
-        if (col === "library") {
+        if (col === "library" || col === "learn" || col === "learnres") {
           await writeTaskLogFallback(sb, fullPath, { _deleted: true, id: docId });
-          await notifyCollection("library");
+          await notifyCollection(col);
         }
       },
       onSnapshot: function (cb) {
