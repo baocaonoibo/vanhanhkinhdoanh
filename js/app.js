@@ -1743,7 +1743,6 @@ function lnCards(){
       var nq=lnNQ(c);
       return '<div class="lncard2"><div class="lnct">'+esc(c.title)+(c.draft?' <span class="lnchip dr">Đang ẩn với cửa hàng</span>':'')+'</div>'
        +(c.desc?'<div class="lncd">'+esc(c.desc)+'</div>':'')
-       +'<div class="lncm">'+c.lessons.length+' bài học'+(nq?' · '+nq+' câu hỏi · mỗi bài đạt từ '+c.pass+'%'+(c.nq?' · rút '+c.nq+' câu/lượt':'')+(c.time?' · '+c.time+' phút/bài':''):'')+'</div>'
        +'<div class="lnbt"><button type="button" class="btn" data-ln="open" data-id="'+esc(c.id)+'">Vào học</button>'+(canEdit?'<button type="button" class="btn" data-ln="hide" data-id="'+esc(c.id)+'" title="'+(c.draft?'Hiện khóa học cho cửa hàng':'Ẩn khóa học, cửa hàng không nhìn thấy')+'">'+(c.draft?'Hiện':'Ẩn')+'</button><button type="button" class="btn" data-ln="edit" data-id="'+esc(c.id)+'">Sửa</button><button type="button" class="btn" data-ln="del" data-id="'+esc(c.id)+'">Xóa</button>':'')+'</div></div>';
     }).join("")+'</div>';
   }).join("");
@@ -2027,9 +2026,9 @@ function lnEditHtml(){
   var h='<div class="lntop"><button type="button" class="btn" data-ln="cancel">← Hủy, về danh sách</button><div class="lncn">'+(LN.docs.some(function(c){return c.id===d.id;})?"Sửa khóa học":"Tạo khóa học")+'</div></div><div class="lnedit">'
    +'<div class="lbfg"><label>Tên khóa học<input type="text" '+lnP("title")+' value="'+esc(d.title)+'" placeholder="Ví dụ: Quy trình đón khách"></label>'
    +'<label>Nhóm khóa học<input type="text" '+lnP("group")+' list="lnGs" value="'+esc(d.group)+'" placeholder="Ví dụ: Bán hàng, Vận hành"><datalist id="lnGs">'+Object.keys(gs).map(function(g){return '<option value="'+esc(g)+'">';}).join("")+'</datalist></label>'
-   +'<label>Điểm đạt mỗi bài kiểm tra (%)<input type="number" min="1" max="100" '+lnP("pass")+' value="'+esc(d.pass)+'"></label>'
-   +'<label>Thời gian làm mỗi bài kiểm tra (phút)<input type="number" min="0" max="180" '+lnP("time")+' value="'+esc(d.time||0)+'" placeholder="0 = không giới hạn"></label>'
-   +'<label>Số câu hỏi mỗi lượt làm bài<input type="number" min="0" max="500" '+lnP("nq")+' value="'+esc(d.nq||0)+'" placeholder="0 = làm tất cả"></label></div>'
+   +'<label>Điểm đạt mỗi bài (%)<input type="number" min="1" max="100" '+lnP("pass")+' value="'+esc(d.pass)+'"></label>'
+   +'<label>Thời gian mỗi bài (phút)<input type="number" min="0" max="180" '+lnP("time")+' value="'+esc(d.time||0)+'" placeholder="0 = không giới hạn"></label>'
+   +'<label>Số câu mỗi lượt làm<input type="number" min="0" max="500" '+lnP("nq")+' value="'+esc(d.nq||0)+'" placeholder="0 = làm tất cả"></label></div>'
    +'<div class="lnhint">Số câu hỏi mỗi lượt: hệ thống <b>rút ngẫu nhiên</b> đúng số câu này từ kho câu hỏi của bài cho mỗi lần làm bài, nên mỗi nhân viên nhận bộ đề khác nhau. Thứ tự câu và thứ tự đáp án cũng được xáo trộn. Đặt 0 hoặc để trống để làm tất cả câu. Nếu kho có ít câu hơn số đã đặt thì làm hết kho.</div>'
    +'<div class="lnhint">Thời gian làm bài tính cho từng bài kiểm tra, đặt 0 nếu không giới hạn. Hết giờ hệ thống tự nộp bài. Mỗi nhân viên (theo mã NV) chỉ được làm mỗi bài kiểm tra một lần; muốn cho làm lại, vào "Kết quả học tập" bấm "Cho làm lại" ở lượt làm bài đó.</div>'
    +'<label class="lnl">Mô tả ngắn<textarea rows="2" '+lnP("desc")+' placeholder="Khóa học này giúp nhân viên…">'+esc(d.desc)+'</textarea></label>'
@@ -2038,7 +2037,7 @@ function lnEditHtml(){
   d.lessons.forEach(function(l,i){
     h+='<div class="lnlc"><div class="lnlh"><b>Bài '+(i+1)+'</b><input type="text" '+lnP("lessons."+i+".title")+' value="'+esc(l.title)+'" placeholder="Tên bài học"><span class="lnmv"><button type="button" class="btn" data-ln="lup" data-i="'+i+'" title="Lên">↑</button><button type="button" class="btn" data-ln="ldn" data-i="'+i+'" title="Xuống">↓</button><button type="button" class="btn" data-ln="ldel" data-i="'+i+'">Xóa bài</button></span></div>';
     h+=lnRteHtml(i,l.html)
-     +'<div class="lnqh">Kho câu hỏi của bài '+(i+1)+' ('+l.qs.length+' câu'+(d.nq>0&&d.nq<l.qs.length?', mỗi lượt rút '+d.nq:'')+')</div><div class="lnhint">Đây là kho câu hỏi của bài: có thể dán nhiều câu hơn số cần làm, mỗi lượt hệ thống rút ngẫu nhiên theo "Số câu hỏi mỗi lượt làm bài" ở đầu trang. Chọn đáp án đúng bằng nút tròn bên trái mỗi đáp án. Thứ tự câu và đáp án được xáo trộn mỗi lần làm bài.</div><div class="lnadd"><button type="button" class="btn" data-ln="pq" data-i="'+i+'">Dán câu hỏi từ ChatGPT / Gemini</button></div>'+(LN.pqOpen===i?lnPqHtml(i):'');
+     +'<div class="lnqh">Kho câu hỏi của bài '+(i+1)+' ('+l.qs.length+' câu'+(d.nq>0&&d.nq<l.qs.length?', mỗi lượt rút '+d.nq:'')+')</div><div class="lnhint">Đây là kho câu hỏi của bài: có thể dán nhiều câu hơn số cần làm, mỗi lượt hệ thống rút ngẫu nhiên theo "Số câu mỗi lượt làm" ở đầu trang. Chọn đáp án đúng bằng nút tròn bên trái mỗi đáp án. Thứ tự câu và đáp án được xáo trộn mỗi lần làm bài.</div><div class="lnadd"><button type="button" class="btn" data-ln="pq" data-i="'+i+'">Dán câu hỏi từ ChatGPT / Gemini</button></div>'+(LN.pqOpen===i?lnPqHtml(i):'');
     l.qs.forEach(function(q,k){
       var pq="lessons."+i+".qs."+k;
       h+='<div class="lnqc"><div class="lnlh"><b>Câu '+(k+1)+'</b><span class="lnmv"><button type="button" class="btn" data-ln="qup" data-i="'+i+'" data-k="'+k+'">↑</button><button type="button" class="btn" data-ln="qdn" data-i="'+i+'" data-k="'+k+'">↓</button><button type="button" class="btn" data-ln="qdel" data-i="'+i+'" data-k="'+k+'">Xóa câu</button></span></div>'
