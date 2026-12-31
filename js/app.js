@@ -1628,7 +1628,7 @@ function lnQN(a){var r=[];(Array.isArray(a)?a:[]).forEach(function(q){if(!q||!Ar
 function lnNQA(c){return c.lessons.reduce(function(s,l){return s+(l.qs.length?(c.nq>0&&c.nq<l.qs.length?c.nq:l.qs.length):0);},0);}
 function lnNQ(c){return c.lessons.reduce(function(s,l){return s+l.qs.length;},0);}
 function lnNorm(id,c){
-  var o={id:id,title:String(c.title||""),group:String(c.group||""),desc:String(c.desc||""),pass:+c.pass>0?Math.min(100,+c.pass):80,time:+c.time>0?Math.min(180,Math.round(+c.time)):0,nq:+c.nq>0?Math.min(500,Math.round(+c.nq)):0,draft:!!c.draft,at:String(c.at||""),by:String(c.by||""),lessons:[]};
+  var o={id:id,title:String(c.title||""),group:String(c.group||""),desc:String(c.desc||""),pass:+c.pass>0?Math.min(100,+c.pass):80,time:+c.time>0?Math.min(180,Math.round(+c.time)):0,nq:+c.nq>0?Math.min(500,Math.round(+c.nq)):0,aud:["all","mgr","staff","codes"].indexOf(c.aud)>=0?c.aud:"all",codes:String(c.codes||""),draft:!!c.draft,at:String(c.at||""),by:String(c.by||""),lessons:[]};
   (Array.isArray(c.lessons)?c.lessons:[]).forEach(function(l){if(!l)return;o.lessons.push({id:String(l.id||lnId("l")),title:String(l.title||""),html:(typeof l.html==="string")?l.html:lnBlocksToHtml((Array.isArray(l.blocks)?l.blocks:[]).filter(function(b){return b&&(b.k==="t"||b.k==="i");})),qs:lnQN(l.qs)});});
   var cq=lnQN(c.qs);
   if(cq.length&&o.lessons.length&&!o.lessons.some(function(l){return l.qs.length;}))o.lessons[o.lessons.length-1].qs=cq;
@@ -1642,6 +1642,15 @@ function lnDone(c){
   return m;
 }
 function lnNormTxt(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/\s+/g," ").trim();}
+function lnCodes(t){return String(t||"").toUpperCase().split(/[^A-Z0-9]+/).filter(function(x){return x;});}
+function lnAudTxt(c){return c.aud==="mgr"?"Quản lý":(c.aud==="staff"?"Nhân viên":(c.aud==="codes"?"Một số nhân viên được chọn":"Tất cả"));}
+function lnAudCheck(c,chk){
+  var a=c.aud||"all";if(a==="all")return "";
+  var role=lnNormTxt((ST.emps[chk.ma]||["","",""])[2]),mgr=role.indexOf("quan ly")>=0;
+  if(a==="mgr")return mgr?"":"Khóa học này chỉ dành cho Quản lý, tài khoản của bạn không thuộc đối tượng được làm bài.";
+  if(a==="staff")return mgr?"Khóa học này chỉ dành cho Nhân viên, tài khoản của bạn không thuộc đối tượng được làm bài.":"";
+  return lnCodes(c.codes).indexOf(String(chk.ma).toUpperCase())>=0?"":"Mã nhân viên của bạn không nằm trong danh sách được làm khóa học này.";
+}
 function lnCheckEmp(ma,nm,st){
   var emps=ST.emps||{},codes=Object.keys(emps);
   if(!codes.length)return tasksState==="loading"?"Đang tải danh sách nhân viên, hãy thử lại sau vài giây.":"Chưa có danh sách nhân viên để đối chiếu, hãy liên hệ quản lý khu vực.";
@@ -1749,7 +1758,7 @@ function lnCards(){
     by[g].sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
     return '<div class="lbcat">'+esc(g)+'</div><div class="lncards">'+by[g].map(function(c){
       var nq=lnNQ(c);
-      return '<div class="lncard2"><div class="lnct">'+esc(c.title)+(c.draft?' <span class="lnchip dr">Đang ẩn với cửa hàng</span>':'')+'</div>'
+      return '<div class="lncard2"><div class="lnct">'+esc(c.title)+(c.draft?' <span class="lnchip dr">Đang ẩn với cửa hàng</span>':'')+(canEdit&&c.aud&&c.aud!=="all"?' <span class="lnchip">Dành cho: '+esc(lnAudTxt(c))+'</span>':'')+'</div>'
        +lnCnt(c)
        +(c.desc?'<div class="lncd">'+esc(c.desc)+'</div>':'')
        +'<div class="lnbt"><button type="button" class="btn" data-ln="open" data-id="'+esc(c.id)+'">Vào học</button>'+(canEdit?'<button type="button" class="btn" data-ln="hide" data-id="'+esc(c.id)+'" title="'+(c.draft?'Hiện khóa học cho cửa hàng':'Ẩn khóa học, cửa hàng không nhìn thấy')+'">'+(c.draft?'Hiện':'Ẩn')+'</button><button type="button" class="btn" data-ln="edit" data-id="'+esc(c.id)+'">Sửa</button><button type="button" class="btn" data-ln="del" data-id="'+esc(c.id)+'">Xóa</button>':'')+'</div></div>';
@@ -2150,6 +2159,9 @@ function lnEditHtml(){
    +'<label>Điểm đạt mỗi bài (%)<input type="number" min="1" max="100" '+lnP("pass")+' value="'+esc(d.pass)+'"></label>'
    +'<label>Thời gian mỗi bài (phút)<input type="number" min="0" max="180" '+lnP("time")+' value="'+esc(d.time||0)+'" placeholder="0 = không giới hạn"></label>'
    +'<label>Số câu mỗi lượt làm<input type="number" min="0" max="500" '+lnP("nq")+' value="'+esc(d.nq||0)+'" placeholder="0 = làm tất cả"></label></div>'
+   +'<div class="lbfg"><label>Khóa học dành cho<select '+lnP("aud")+' style="font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg)">'+[["all","Tất cả (mặc định)"],["mgr","Quản lý"],["staff","Nhân viên"],["codes","Chọn riêng mã nhân viên"]].map(function(o){return '<option value="'+o[0]+'"'+((d.aud||"all")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'
+   +(d.aud==="codes"?'<label class="lnl">Mã nhân viên được làm bài (cách nhau bằng dấu phẩy, dấu cách hoặc xuống dòng)<textarea rows="3" '+lnP("codes")+' placeholder="VD: B14623, B20511, B30877">'+esc(d.codes||"")+'</textarea></label>':'')
+   +'<div class="lnhint">Chỉ người thuộc đối tượng được chọn mới vào học và làm bài được (đối chiếu theo mã nhân viên và vị trí trong dữ liệu Nhân viên). Để mặc định thì tất cả đều làm được. Vị trí "Quản lý" lấy theo cột Vị trí trong dữ liệu Doanh số nhân viên.</div>'
    +'<div class="lnhint">Số câu hỏi mỗi lượt: hệ thống <b>rút ngẫu nhiên</b> đúng số câu này từ kho câu hỏi của bài cho mỗi lần làm bài, nên mỗi nhân viên nhận bộ đề khác nhau. Thứ tự câu và thứ tự đáp án cũng được xáo trộn. Đặt 0 hoặc để trống để làm tất cả câu. Nếu kho có ít câu hơn số đã đặt thì làm hết kho.</div>'
    +'<div class="lnhint">Thời gian làm bài tính cho từng bài kiểm tra, đặt 0 nếu không giới hạn. Hết giờ hệ thống tự nộp bài. Mỗi nhân viên (theo mã NV) chỉ được làm mỗi bài kiểm tra một lần; muốn cho làm lại, vào "Kết quả học tập" bấm "Cho làm lại" ở lượt làm bài đó.</div>'
    +'<label class="lnl">Mô tả ngắn<textarea rows="2" '+lnP("desc")+' placeholder="Khóa học này giúp nhân viên…">'+esc(d.desc)+'</textarea></label>'
@@ -2183,7 +2195,8 @@ function lnSave(stay,cb){
   function bad(t){if(stay){LN.askErr=t;fillLearn();return;}if(m){m.textContent=t;m.style.color="var(--accent)";}}
   if(!d)return;
   d.title=String(d.title||"").trim();if(!d.title)return bad("Nhập tên khóa học.");
-  d.pass=Math.max(1,Math.min(100,Math.round(+d.pass||80)));d.time=Math.max(0,Math.min(180,Math.round(+d.time||0)));d.nq=Math.max(0,Math.min(500,Math.round(+d.nq||0)));
+  d.pass=Math.max(1,Math.min(100,Math.round(+d.pass||80)));d.time=Math.max(0,Math.min(180,Math.round(+d.time||0)));d.nq=Math.max(0,Math.min(500,Math.round(+d.nq||0)));d.aud=["all","mgr","staff","codes"].indexOf(d.aud)>=0?d.aud:"all";d.codes=lnCodes(d.codes).join(", ");
+  if(d.aud==="codes"&&!d.codes)return bad("Hãy nhập ít nhất một mã nhân viên được làm khóa học này.");
   d.lessons=d.lessons.filter(function(l){return (l.title||"").trim()||lnHasContent(l.html||"")||(l.qs||[]).length;});
   if(!d.lessons.length)return bad("Khóa học cần ít nhất một bài học.");
   for(var i=0;i<d.lessons.length;i++){
@@ -2192,7 +2205,7 @@ function lnSave(stay,cb){
     l.qs=(l.qs||[]).filter(function(q){return (q.q||"").trim()||q.o.some(function(o){return (o||"").trim();});});
     for(var k=0;k<l.qs.length;k++){var q=l.qs[k];if(!(q.q||"").trim())return bad("Bài "+(i+1)+", câu "+(k+1)+" chưa có nội dung câu hỏi.");if(q.o.some(function(o){return !(o||"").trim();}))return bad("Bài "+(i+1)+", câu "+(k+1)+" có đáp án để trống. Hãy nhập hoặc xóa đáp án đó.");if(!(q.a>=0&&q.a<q.o.length))q.a=0;}
   }
-  var doc={id:d.id,title:d.title,group:(d.group||"").trim(),desc:(d.desc||"").trim(),pass:d.pass,time:d.time,nq:d.nq,draft:!!d.draft,at:new Date().toISOString(),by:myUid||"",lessons:d.lessons};
+  var doc={id:d.id,title:d.title,group:(d.group||"").trim(),desc:(d.desc||"").trim(),pass:d.pass,time:d.time,nq:d.nq,aud:d.aud,codes:d.aud==="codes"?d.codes:"",draft:!!d.draft,at:new Date().toISOString(),by:myUid||"",lessons:d.lessons};
   var old=LN.docs.filter(function(c){return c.id===d.id;})[0],btn=document.querySelector('[data-ln=save]');
   if(stay){[].slice.call(document.querySelectorAll(".lnmbt .btn")).forEach(function(x){x.disabled=true;});}
   else if(btn){btn.disabled=true;btn.textContent="Đang lưu…";}
@@ -2226,7 +2239,7 @@ function fillLearn(){
     if(!lnOn())return;var t=e.target;
     if(t.id==="lnQ"){LN.q=t.value;var c=$("lnCards");if(c)c.innerHTML=lnCards();lnSignAll();return;}
     if(t.id==="lnRq"){LN.rq=t.value;var r=$("lnRt");if(r)r.innerHTML=lnResRows();return;}
-    if(LN.draft&&t.getAttribute&&t.getAttribute("data-p")&&t.type!=="radio"&&t.type!=="checkbox"){lnSet(LN.draft,t.getAttribute("data-p"),t.type==="number"?(+t.value||0):t.value);}
+    if(LN.draft&&t.getAttribute&&t.getAttribute("data-p")&&t.type!=="radio"&&t.type!=="checkbox"){lnSet(LN.draft,t.getAttribute("data-p"),t.type==="number"?(+t.value||0):t.value);if(t.getAttribute("data-p")==="aud")fillLearn();}
   });
   m.addEventListener("change",function(e){
     if(!lnOn())return;var t=e.target;
@@ -2260,7 +2273,7 @@ function fillLearn(){
     if(LN.v==="quiz"&&LN.qz&&(a==="review"||a==="list"||a==="cancel"||a==="prev"||a==="next"))lnFlush();
     if(a==="list"||a==="cancel"){lnStopTimer();LN.me={ma:"",name:"",store:""};LN.v="list";LN.draft=null;LN.qz=null;fillLearn();window.scrollTo(0,0);}
     else if(a==="open"){var c=LN.docs.filter(function(x){return x.id===id;})[0];if(!c)return;LN.cid=id;LN.li=0;LN.asm=!!canEdit;LN.loc={};LN.me=LN.asm?{ma:"ASM",name:"ASM",store:"ASM"}:{ma:"",name:"",store:""};LN.name=LN.me.name;LN.v=LN.asm?"learn":"gate";fillLearn();window.scrollTo(0,0);}
-    else if(a==="start"){var ma=($("lnMa").value||"").trim(),nm2=($("lnNm").value||"").trim(),st=$("lnSt").value,ms=$("lnMsg");LN.me={ma:ma,name:nm2,store:st};if(!ma||!nm2||!st){if(ms)ms.textContent="Hãy nhập mã nhân viên, họ tên và chọn cửa hàng.";return;}var chk=lnCheckEmp(ma,nm2,st);if(typeof chk==="string"){if(ms){ms.style.color="var(--accent)";ms.textContent=chk;}return;}LN.me=chk;LN.name=chk.name;LN.v="learn";fillLearn();window.scrollTo(0,0);}
+    else if(a==="start"){var ma=($("lnMa").value||"").trim(),nm2=($("lnNm").value||"").trim(),st=$("lnSt").value,ms=$("lnMsg");LN.me={ma:ma,name:nm2,store:st};if(!ma||!nm2||!st){if(ms)ms.textContent="Hãy nhập mã nhân viên, họ tên và chọn cửa hàng.";return;}var chk=lnCheckEmp(ma,nm2,st);if(typeof chk==="string"){if(ms){ms.style.color="var(--accent)";ms.textContent=chk;}return;}var cc=lnCourse(),am=cc?lnAudCheck(cc,chk):"";if(am){LN.me={ma:"",name:"",store:""};if(ms){ms.style.color="var(--accent)";ms.textContent=am;}return;}LN.me=chk;LN.name=chk.name;LN.v="learn";fillLearn();window.scrollTo(0,0);}
     else if(a==="go"){LN.v="learn";LN.li=i;LN.qz=null;fillLearn();window.scrollTo(0,0);}
     else if(a==="next"){LN.li++;LN.v="learn";fillLearn();window.scrollTo(0,0);}
     else if(a==="mark"){lnMark();}
