@@ -1999,7 +1999,8 @@ function lnResultHtml(){
 function lnResultsHtml(){
   var opts='<option value="">Tất cả khóa học</option>'+LN.docs.map(function(c){return '<option value="'+esc(c.id)+'"'+(LN.rc===c.id?" selected":"")+'>'+esc(c.title)+'</option>';}).join("");
   return '<div class="lntop"><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button><div class="lncn">Kết quả học tập</div></div>'
-   +'<div class="lbfilt"><label>Khóa học<select id="lnRc">'+opts+'</select></label><label>Cửa hàng<select id="lnRs"><option value="">Tất cả cửa hàng</option>'+lnRsStores().map(function(s){return '<option value="'+esc(s.id)+'"'+(String(s.id)===LN.rst?" selected":"")+'>'+esc(s.id+" - "+s.n)+'</option>';}).join("")+'</select></label><label>Tìm theo mã NV, tên hoặc cửa hàng<input type="text" id="lnRq" value="'+esc(LN.rq)+'" autocomplete="off" style="font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"></label></div><div id="lnRt">'+lnResRows()+'</div>';
+   +'<h3 class="lnrh" style="margin-top:6px">Tiến độ cửa hàng</h3><div class="lbfilt"><label>Chọn khóa học<select id="lnPc">'+LN.docs.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===lnPcCur()?" selected":"")+'>'+esc(c.title)+'</option>';}).join("")+'</select></label></div><div id="lnPt">'+lnStoreProg()+'</div>'
+   +'<h3 class="lnrh">Chi tiết từng người</h3><div class="lbfilt"><label>Khóa học<select id="lnRc">'+opts+'</select></label><label>Cửa hàng<select id="lnRs"><option value="">Tất cả cửa hàng</option>'+lnRsStores().map(function(s){return '<option value="'+esc(s.id)+'"'+(String(s.id)===LN.rst?" selected":"")+'>'+esc(s.id+" - "+s.n)+'</option>';}).join("")+'</select></label><label>Tìm theo mã NV, tên hoặc cửa hàng<input type="text" id="lnRq" value="'+esc(LN.rq)+'" autocomplete="off" style="font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px"></label></div><div id="lnRt">'+lnResRows()+'</div>';
 }
 function lnDelRecs(b,recs,txt,done){
   if(b.getAttribute("data-c")!=="1"){b.setAttribute("data-c","1");b.textContent="Bấm lần nữa để xóa";setTimeout(function(){if(b.isConnected){b.setAttribute("data-c","");b.textContent=txt;}},3000);return;}
@@ -2009,6 +2010,51 @@ function lnDelRecs(b,recs,txt,done){
     recs.forEach(function(r){var k=r.cid+"|"+r.ma.trim().toLowerCase();Object.keys(LN.tk).forEach(function(x){if(x.indexOf(k+"|")===0)delete LN.tk[x];});delete LN.loc[k];});
     toast(done);
   }).catch(function(){b.disabled=false;toast("Chưa xóa được.",4000);});
+}
+function lnPcCur(){
+  if(LN.pc&&LN.docs.some(function(c){return c.id===LN.pc;}))return LN.pc;
+  return LN.docs.length?LN.docs[0].id:"";
+}
+function lnInAud(c,code,role){
+  var a=c.aud||"all";if(a==="all")return true;
+  var mgr=lnNormTxt(role).indexOf("quan ly")>=0;
+  if(a==="mgr")return mgr;if(a==="staff")return !mgr;
+  return lnCodes(c.codes).indexOf(String(code).toUpperCase())>=0;
+}
+function lnStoreProg(){
+  var c=LN.docs.filter(function(x){return x.id===lnPcCur();})[0];
+  if(!c)return '<p class="rohint">Chưa có khóa học nào.</p>';
+  if(!LN.rready)return '<p class="rohint">Đang tải kết quả…</p>';
+  var tot=c.lessons.length,emps=ST.emps||{},S={},up=[];
+  function st(id){id=String(id||"");return S[id]||(S[id]={hc:0,did:0,fin:0,bad:0,sum:0,cnt:0});}
+  lnRsStores().forEach(function(s){st(s.id);});
+  var codeSt={};
+  Object.keys(emps).forEach(function(code){var i=emps[code];if(!lnInAud(c,code,i[2]))return;codeSt[code.toUpperCase()]=String(i[1]);st(i[1]).hc++;});
+  var P={};
+  LN.rs.forEach(function(r){
+    if(r.cid!==c.id||!r.ma)return;
+    var k=r.ma.trim().toUpperCase(),p=P[k]||(P[k]={store:r.store,ok:{},tried:{},sum:0,cnt:0});
+    if(r.lid){if(r.st!=="open")p.tried[r.lid]=1;if(r.ok)p.ok[r.lid]=1;}
+    if(r.t>0&&r.st!=="open"){p.sum+=r.pct;p.cnt++;}
+  });
+  Object.keys(P).forEach(function(k){
+    var p=P[k],sid=codeSt[k]||(emps[k]?String(emps[k][1]):String(p.store)),o=st(sid),n=Object.keys(p.ok).length;
+    if(!codeSt[k]&&emps[k]&&!lnInAud(c,k,emps[k][2]))o.hc++;
+    o.did++;
+    if(tot>0&&n>=tot)o.fin++;else if(Object.keys(p.tried).some(function(l){return !p.ok[l];}))o.bad++;
+    o.sum+=p.sum;o.cnt+=p.cnt;
+  });
+  var names={};STORES.forEach(function(s){names[String(s.id)]=s.n;});
+  var ids=Object.keys(S).filter(function(id){return S[id].hc||S[id].did;}).sort(function(a,b){return +a-+b;});
+  var T={hc:0,did:0,fin:0,bad:0,sum:0,cnt:0};
+  function row(id,o,bold){
+    var chua=Math.max(0,o.hc-o.did),pc=o.hc?Math.round(o.did*100/o.hc):0,avg=o.cnt?Math.round(o.sum/o.cnt)+"%":"—";
+    return '<tr'+(bold?' class="lntot"':'')+'><td class="lne" style="max-width:190px" title="'+esc(id==="Tổng"?"Tổng":id+" - "+(names[id]||""))+'">'+(bold?'<b>Tổng cộng</b>':esc(id+(names[id]?" - "+names[id]:"")))+'</td><td>'+o.hc+'</td><td>'+o.did+(o.hc?' <small>('+pc+'%)</small>':'')+'</td><td>'+o.fin+'</td><td>'+o.bad+'</td><td>'+Math.max(0,o.did-o.fin-o.bad)+'</td><td>'+chua+'</td><td>'+avg+'</td></tr>';
+  }
+  var body=ids.map(function(id){var o=S[id];["hc","did","fin","bad","sum","cnt"].forEach(function(k){T[k]+=o[k];});return row(id,o,false);}).join("");
+  if(!ids.length)return '<p class="rohint">Chưa có dữ liệu nhân sự hoặc kết quả cho khóa học này.</p>';
+  return '<div class="tgwrap"><table class="lntbl"><thead><tr><th>Cửa hàng</th><th>Nhân sự</th><th>Đã làm bài</th><th>Hoàn thành</th><th>Có bài chưa đạt</th><th>Đang học</th><th>Chưa làm</th><th>Điểm TB</th></tr></thead><tbody>'+body+row("Tổng",T,true)+'</tbody></table></div>'
+   +'<p class="rohint">"Nhân sự" là số người thuộc đối tượng của khóa học theo dữ liệu Nhân viên. "Đã làm bài" gồm cả người đang làm dở. "Hoàn thành" là người đã đạt tất cả '+tot+' bài. "Có bài chưa đạt" là người có bài đã làm nhưng chưa đạt. Điểm TB tính trên các lượt đã nộp.</p>';
 }
 function lnRsStores(){return STORES.slice().sort(function(a,b){return +a.id-+b.id;});}
 function lnResRows(){
@@ -2244,6 +2290,7 @@ function fillLearn(){
   m.addEventListener("change",function(e){
     if(!lnOn())return;var t=e.target;
     if(t.id==="lnRs"){LN.rst=t.value;var r2=$("lnRt");if(r2)r2.innerHTML=lnResRows();return;}
+    if(t.id==="lnPc"){LN.pc=t.value;var pt=$("lnPt");if(pt)pt.innerHTML=lnStoreProg();return;}
     if(t.id==="lnRc"){LN.rc=t.value;var r=$("lnRt");if(r)r.innerHTML=lnResRows();return;}
     if(t.getAttribute&&t.getAttribute("data-lq")!==null&&LN.qz){LN.qz.ans[+t.getAttribute("data-lq")]=+t.value;lnFlushSoon();var q=t.closest(".lnq");if(q)q.classList.remove("miss");var mm=$("lnQm");if(mm)mm.textContent="";return;}
     if(LN.draft&&t.getAttribute&&t.getAttribute("data-p")&&(t.type==="radio"||t.type==="checkbox")){lnSet(LN.draft,t.getAttribute("data-p"),t.type==="checkbox"?t.checked:+t.value);return;}
