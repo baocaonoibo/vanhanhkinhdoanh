@@ -1671,6 +1671,11 @@ function lnTick(){
   if(e){e.textContent=lnFmt(s);if(e.parentNode)e.parentNode.classList.toggle("low",s<=60);}
   if(s<=0){lnStopTimer();lnSubmit(true);}
 }
+function lnCnt(c){
+  var d=lnDone(c),a=0,p=0;
+  c.lessons.forEach(function(l){var ok=!!d[l.id],tk=l.qs.length?lnTaken(c,l):null;if(ok)p++;if(ok||tk)a++;});
+  return '<div class="lncnt">Số bài đã làm <b>'+a+'/'+c.lessons.length+'</b></div><div class="lncnt">Số bài đã đạt <b>'+p+'/'+c.lessons.length+'</b></div>';
+}
 function lnAllDone(c){var d=lnDone(c);return c.lessons.length>0&&c.lessons.every(function(l){return d[l.id];});}
 function lnSubscribe(){
   if(LN.subd)return;LN.subd=true;
@@ -1745,6 +1750,7 @@ function lnCards(){
     return '<div class="lbcat">'+esc(g)+'</div><div class="lncards">'+by[g].map(function(c){
       var nq=lnNQ(c);
       return '<div class="lncard2"><div class="lnct">'+esc(c.title)+(c.draft?' <span class="lnchip dr">Đang ẩn với cửa hàng</span>':'')+'</div>'
+       +lnCnt(c)
        +(c.desc?'<div class="lncd">'+esc(c.desc)+'</div>':'')
        +'<div class="lnbt"><button type="button" class="btn" data-ln="open" data-id="'+esc(c.id)+'">Vào học</button>'+(canEdit?'<button type="button" class="btn" data-ln="hide" data-id="'+esc(c.id)+'" title="'+(c.draft?'Hiện khóa học cho cửa hàng':'Ẩn khóa học, cửa hàng không nhìn thấy')+'">'+(c.draft?'Hiện':'Ẩn')+'</button><button type="button" class="btn" data-ln="edit" data-id="'+esc(c.id)+'">Sửa</button><button type="button" class="btn" data-ln="del" data-id="'+esc(c.id)+'">Xóa</button>':'')+'</div></div>';
     }).join("")+'</div>';
