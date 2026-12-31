@@ -1775,7 +1775,7 @@ function lnGateHtml(){
 }
 function lnStepsHtml(c){
   var d=lnDone(c);
-  return '<div class="lnsteps">'+c.lessons.map(function(l,i){return '<button type="button" class="lnstep'+(i===LN.li?' on':'')+(d[l.id]?' done':'')+'" data-ln="go" data-i="'+i+'">'+(d[l.id]?'<span class="lnck2">✓</span> ':'')+(i+1)+'. '+esc(l.title||"Bài "+(i+1))+'</button>';}).join("")+'</div>';
+  return '<div class="lnsteps">'+c.lessons.map(function(l,i){return '<button type="button" class="lnstep'+(i===LN.li?' on':'')+(d[l.id]?' done':'')+'" data-ln="go" data-i="'+i+'" title="'+esc(l.title||"")+'">'+(d[l.id]?'<span class="lnck2">✓</span> ':'')+'Bài '+(i+1)+'</button>';}).join("")+'</div>';
 }
 function lnLearnHtml(){
   var c=lnCourse();if(!c)return '<p class="rohint">Không tìm thấy khóa học.</p><button type="button" class="btn" data-ln="list">← Danh sách khóa học</button>';
